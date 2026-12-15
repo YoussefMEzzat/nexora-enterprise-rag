@@ -2,9 +2,9 @@
 
 An internal knowledge assistant for **Nexora Tech** (a fictional Egyptian AI company). Employees ask questions in **Arabic or English** about company policies and get short answers with **citations** (file + page / section). The system says "not found" instead of guessing.
 
-> Status: **Week 1 — baseline RAG**. Hybrid search, reranking, evals, RBAC and the agent loop come in Weeks 2–4.
+> Status: **Week 2 — measured retrieval quality**. A 50-question bilingual eval set, hybrid BM25 + dense search, a cross-encoder reranker and query rewriting, each measured against the Week 1 baseline (see [Results](#results-week-2)). RBAC and the agent loop come in Weeks 3–4.
 
-## Architecture (Week 1)
+## Architecture
 
 ```
  PDF / DOCX / TXT ─► Loader ─► Chunker ─► Embedder ─► Qdrant
@@ -17,6 +17,17 @@ An internal knowledge assistant for **Nexora Tech** (a fictional Egyptian AI com
                                                                         to file + page
 ```
 
+**Week 2 retrieval** (`RETRIEVAL_CONFIG`, A–D, each one adds a stage):
+
+```
+              ┌─ D: LLM rewrite (same language, dialect → MSA) + English translation of Arabic questions
+ Question ────┤
+              ▼  for each query variant
+         dense top-20 (e5) ──┐
+  B:     BM25  top-20 ───────┴─► Reciprocal Rank Fusion ─► 20 candidates
+  C:                              cross-encoder bge-reranker-v2-m3 (best score over variants) ─► top 5 ─► LLM
+```
+
 **Design decisions**
 - **Chunks never cross a page**, so every chunk has exactly one citation target.
 - **DOCX has no pages**: each Heading-1 section becomes a citable unit.
@@ -25,6 +36,17 @@ An internal knowledge assistant for **Nexora Tech** (a fictional Egyptian AI com
 - **Deterministic chunk IDs**: re-ingesting a file replaces its chunks, never duplicates them.
 - **RBAC metadata is stored from day one** (`allowed_roles`, `confidentiality`), so Week 3 only adds the filter.
 - **Any OpenAI-compatible LLM** (OpenAI, Groq, Gemini, Ollama) through one env variable.
+
+**Week 2 design decisions**
+- **Eval set with verbatim evidence.** Each of the 42 answerable questions stores the exact sentence(s) that prove its answer, and a unit test checks they appear on the cited page/section. The ground truth cannot drift from the documents, and a reviewer can audit any question in seconds.
+- **Relevance = the citation unit** (file + PDF page / DOCX Heading-1 section), not just the file. Retrieval hit@k and citation correctness then measure the same thing, and "right file, wrong page" counts as a miss.
+- **BM25 uses the embedder's Arabic normalization** plus light clitic stripping (و/ب/ك/ف/ل + ال). Without it, «الإجازة» and «اجازه» are different tokens, and lexical search would disagree with dense search on spelling.
+- **RRF instead of score blending.** BM25 scores are unbounded and cosine similarities sit in 0–1, so a weighted sum needs per-corpus tuning. RRF uses only ranks (k = 60, from the original paper) and has nothing to tune.
+- **Cross-encoder reranking.** A bi-encoder compresses question and passage into separate vectors, so it can't compare them word by word. A cross-encoder reads them together, which is where e5's same-language bias gets corrected. bge-reranker-v2-m3 is multilingual and reads the original (un-normalized) text.
+- **Query rewriting keeps the original question.** Variants are added, never substituted, and a failed or garbled rewrite falls back to config C. The English translation targets the cross-lingual gap; the same-language rewrite turns Egyptian dialect into MSA for BM25.
+- **The judge is strict and reference-based**: "correct" means every requested fact matches, including applying a rule to the asker's case (Dubai → Gulf rate). It runs at temperature 0 and provider-default effort, and is called only when the system actually answered an answerable question. NOT_FOUND cases are scored without an LLM.
+- **Free-tier-proof eval runner.** Requests are paced (`--min-interval`), retried with exponential backoff that honours `Retry-After`, and stop at once on a *daily* quota error. Every response is cached by its exact request, so a re-run costs zero quota, and cached replays report the original latency and tokens.
+- **Latency is the sum of the stages a user waits for** (rewrite + retrieval + rerank + LLM). It excludes model loading and the runner's own pacing sleeps, but includes backoff waits after a 429, because a real user would feel those.
 
 ## The fake company data
 
@@ -55,6 +77,16 @@ uvicorn app.api:app --reload                           # http://localhost:8000/d
 pytest -q                                              # offline tests, no key needed
 ```
 
+### Evaluate
+
+```bash
+python scripts/evaluate.py --config A B C D --retrieval-only   # hit@1/hit@5/MRR (only D calls the LLM, to rewrite)
+python scripts/evaluate.py --config A B C D                    # + answers, LLM judge, citations, NOT_FOUND, latency, tokens
+python scripts/evaluate.py --config C --effort medium          # reasoning-effort comparison
+python scripts/results_table.py                                # markdown table from evals/results/*.json
+```
+Each run writes `evals/results/<config>.json`: a summary plus one row per question (retrieved chunks, answer, citations, judge verdict and reason, timings, tokens). LLM responses are cached in `evals/cache/` (git-ignored), so re-runs and interrupted runs spend no extra quota.
+
 Optional Qdrant server with dashboard: `docker compose up -d`, then set `QDRANT_URL=http://localhost:6333`.
 
 ### API
@@ -75,9 +107,41 @@ Optional Qdrant server with dashboard: `docker compose up -d`, then set `QDRANT_
 | Can I use SMS codes for MFA? | No | IT security p.1 |
 | Who is the CEO of Nexora? | Not found | — |
 
-## Where it fails (Week 1 baseline)
+## Results (Week 2)
 
-### Measured: the 6 test questions, end to end
+Eval set: [`evals/questions.jsonl`](evals/questions.jsonl). It has 50 questions over all 6 documents: 26 Arabic (17 Egyptian dialect, 9 MSA) and 24 English, of which 23 are cross-lingual, 10 multi-part, 12 need an inference step and 8 are unanswerable (6 of them near-misses such as "L5 salary band" when only L1–L4 exist). Retrieval metrics cover the 42 answerable questions; a chunk counts as relevant only if it comes from the expected **file and page/section**.
+
+### Retrieval (measured 2026-12-15)
+`intfloat/multilingual-e5-base` on CPU, local Qdrant (17 chunks), top-k 5. Reproduce with `python scripts/evaluate.py --config A B C --retrieval-only`.
+
+| Config | hit@1 | hit@5 | MRR | Arabic Qs hit@5 | English Qs hit@5 | Cross-lingual hit@5 | Multi-doc: all parts in top 5 | Retrieval p50 |
+|---|---|---|---|---|---|---|---|---|
+| **A** dense (Week 1) | 55% | 71% | 0.61 | 55% | 90% | 48% | 1 / 3 | 22 ms |
+| **B** BM25 + dense, RRF | 50% | 74% | 0.57 | 59% | 90% | 52% | 1 / 3 | 20 ms |
+| **C** B + bge-reranker-v2-m3 (20 → 5) | **98%** | **100%** | **0.99** | **100%** | **100%** | **100%** | **3 / 3** | 4.6 s |
+| C with 10 candidates (10 → 5) | 98% | 100% | 0.99 | 100% | 100% | 100% | 3 / 3 | 2.6 s |
+| **D** C + query rewriting | *pending* | | | | | | | |
+
+### End to end (pending)
+Answer correctness (LLM judge), citation correctness, NOT_FOUND precision/recall, latency p50/p95 and tokens for A–D, plus reasoning effort `low` vs `medium` on the best config, are **pending**. On 2026-12-15 the Gemini endpoint (`gemini-4-hydrogen`) returned 503 *"model is currently experiencing high demand"*, then 429, even after backoff. One request hung for 10 minutes, which is why the client now has a 60 s timeout. Re-running `python scripts/evaluate.py --config A B C D` resumes from the response cache; `python scripts/results_table.py` then prints the table that goes here.
+
+### What helped, and why
+- **The cross-encoder reranker fixed the real problem, which was cross-lingual retrieval.** English questions already hit 90% with dense search alone, but Arabic questions hit only 55%: e5 ranks every same-language passage above the right English one. A bi-encoder compares two separately built vectors, while a cross-encoder reads question and passage together, so the language mismatch stops mattering (cross-lingual hit@5 48% → 100%).
+- **Week 1's Q2 is fixed at retrieval.** For «كام يوم إجازة لو عندي 12 سنة خبرة؟» (q06), A and B return five chunks from the Arabic documents and none from the HR policy. C ranks HR policy p.2 first. Whether the *answer* is now right waits for the end-to-end run.
+- **Hybrid BM25 alone is roughly a wash here: +3 points hit@5, −5 points hit@1.** It helps where words are shared (q04, an English question with exact policy terms, moves from #3 to #1). It can't bridge languages, though, and it hurts English questions about the Arabic documents: q30, q32 and q37 drop from #1 to #4–5, because BM25 pulls in English chunks that share words like *allowance* or *paid* and RRF promotes them. BM25 is worth keeping as a candidate generator for the reranker, not as the final ranking.
+- **The gain doesn't come from the tiny corpus.** With 17 chunks, "retrieve 20" lets the reranker see everything, so C was re-run with only 10 candidates: identical scores, and 2.6 s instead of 4.6 s. The relevant chunk is always inside B's top 10, which is the property that matters at a larger scale.
+- **The price is latency.** C adds 2.6–4.6 s per question on a laptop CPU (a 568M-parameter cross-encoder), against ~20 ms for A and B. On a GPU, or with a smaller reranker, that cost largely disappears. 10 candidates is the better default here.
+
+## Where it fails
+
+### After Week 2 (measured)
+- **Distractor between documents (q40, config C rank 2).** «لو تقييمي «يفوق التوقعات»، الزيادة في المرتب هتبقى كام في المية؟» (a question about the salary *raise*) ranks the incentives policy first, because its bonus rule uses the exact same phrase «يفوق التوقعات» ("exceeds expectations"). The salary-bands page with the 20–30% raise is #2, so it still reaches the LLM. Ranking on the shared phrase over the asked-for quantity is a typical reranker failure.
+- **Lexical search across languages (B).** As above, BM25 drags English questions toward English chunks even when the answer is in an Arabic document.
+- **Contradictory source text.** The HR policy says probation is 3 months (p.3) but also calls "the first 6 months of employment" probation (p.2). The eval set expects 3 months and accepts either page. A RAG system faithfully reproduces such inconsistencies, which is a data-quality issue, not a retrieval one.
+- **Reranker latency on CPU**: see above.
+- **The LLM provider is the least reliable component.** One afternoon of free-tier Gemini produced 503s, 429s and a 10-minute hang. The client now times out after 60 s, retries with backoff, and stops cleanly on quota errors.
+
+### Week 1 baseline: the 6 test questions, end to end
 Run on 2026-12-15 with `intfloat/multilingual-e5-base` (CPU), local Qdrant, top-k 5, LLM `gemini-4-hydrogen` via Gemini's OpenAI-compatible API with `LLM_REASONING_EFFORT=low`. Latency excludes the one-time model load (~9 s).
 
 | # | Question | Expected | Got | Correct? | Sources | Latency |
@@ -97,15 +161,14 @@ Run on 2026-12-15 with `intfloat/multilingual-e5-base` (CPU), local Qdrant, top-
 - **Low reasoning effort drops inference steps (Q3).** With the provider's default effort the model answered "120 USD, because Dubai is in the Gulf", but used up to ~2,000 hidden reasoning tokens and took up to 88 s. With `low` it stays at ~4–5 s, but it only quotes the rule. → Week 2 measures this trade-off on the full eval set instead of one question.
 - **Rate limits.** Free-tier 429s are absorbed by `LLM_MAX_RETRIES` (exponential backoff), at the cost of latency spikes.
 
-### Expected, to be measured in Week 2
-- Pure vector search can miss exact terms (policy numbers, "L3") → **Week 2: hybrid BM25 + dense**.
-- Top-k sometimes contains near-duplicates and weak matches → **Week 2: reranker**.
-- No access control yet: anyone can retrieve salary bands → **Week 3: RBAC filter in retrieval**.
-- One-shot retrieval: multi-part questions ("leave AND travel allowance") get half an answer → **Week 3: agent loop**.
+### Still open (later weeks)
+- No access control yet: anyone can retrieve salary bands (q39, q40 are answerable today) → **Week 3: RBAC filter in retrieval**.
+- One-shot retrieval: multi-part questions spanning two documents depend on both parts landing in one top-5 → **Week 3: agent loop**.
 - Scanned PDFs have no text layer → OCR later.
 
 ## Roadmap
 - [x] Week 1 — loaders, chunking, multilingual embeddings, Qdrant, cited answers, API, tests
-- [ ] Week 2 — hybrid search, reranker, 50-question eval set, metrics table
+- [x] Week 2 — 50-question eval set, hybrid search, reranker, query rewriting, eval runner, retrieval results
+  - [ ] end-to-end results table (pending: LLM provider outage)
 - [ ] Week 3 — users & roles, permission-aware retrieval, LangGraph agent
 - [ ] Week 4 — Langfuse tracing, Docker, deployment, UI
