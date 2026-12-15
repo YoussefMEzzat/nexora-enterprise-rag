@@ -3,6 +3,7 @@
     python scripts/evaluate.py --config A B C D --retrieval-only   # hit@k / MRR, almost no LLM calls
     python scripts/evaluate.py --config A                          # full: answers + judge
     python scripts/evaluate.py --config C --effort medium          # reasoning-effort comparison
+    python scripts/evaluate.py --config A B C --retrieval-only --corpus large   # 204-chunk benchmark
     python scripts/results_table.py                                # markdown table of all results
 
 Results: evals/results/<config>[_effort-<e>][_retrieval].json (summary + one row per question).
@@ -126,6 +127,8 @@ def summarize(rows: list[dict], meta: dict, retrieval_only: bool) -> dict:
             "arabic questions": group(lambda r: r["language"].startswith("ar")),
             "english questions": group(lambda r: r["language"] == "en"),
             "inference": group(lambda r: "inference" in r["tags"]),
+            "original 50 questions": group(lambda r: r["id"][0] in "qu"),
+            "hard questions (extended corpus)": group(lambda r: r["id"][0] == "h"),
         },
         "retrieval_ms_p50": percentile([r["timings"].get("retrieval_ms", 0) for r in rows], 50),
         "retrieval_ms_p95": percentile([r["timings"].get("retrieval_ms", 0) for r in rows], 95),
@@ -183,14 +186,26 @@ def dump_results(summary: dict, rows: list[dict]) -> str:
             f'"rows": [\n{body}\n]}}\n')
 
 
+CORPORA = {
+    # name -> (collection, which questions are valid on it)
+    "small": (settings.collection, {"small"}),
+    "large": (f"{settings.collection}_large", {"small", "large"}),
+}
+
+
 def run(config_name: str, effort: str | None, retrieval_only: bool, items: list[EvalItem],
-        out_dir: Path, top_k: int) -> Path:
+        out_dir: Path, top_k: int, corpus: str = "small") -> Path:
     config = get_config(config_name)
-    store = VectorStore()
+    collection, valid = CORPORA[corpus]
+    items = [i for i in items if i.corpus in valid]
+    store = VectorStore(collection=collection)
+    if store.count() == 0:
+        sys.exit(f"collection '{collection}' is empty; see scripts/ingest.py for how to build the {corpus} corpus")
     warm_up(config, store)
     effort_used = effort or settings.llm_reasoning_effort
     name = (config.name + (f"_effort-{effort}" if effort else "")
             + (f"_cand-{settings.candidate_k}" if settings.candidate_k != 20 and (config.hybrid or config.rerank) else "")
+            + ("_large" if corpus == "large" else "")
             + ("_retrieval" if retrieval_only else ""))
     print(f"\n=== config {name}  ({len(items)} questions, effort={effort_used}, "
           f"{'retrieval only' if retrieval_only else 'end to end'})")
@@ -213,6 +228,7 @@ def run(config_name: str, effort: str | None, retrieval_only: bool, items: list[
 
     meta = {
         "config": config.name, "run_name": name, "retrieval_only": retrieval_only,
+        "corpus": corpus, "collection": collection, "n_chunks": store.count(),
         "complete": stopped is None, "stopped_reason": stopped,
         "date": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "llm_model": settings.llm_model, "reasoning_effort": effort_used, "judge_model": settings.judge_model,
@@ -238,6 +254,8 @@ def main() -> None:
     parser.add_argument("--config", nargs="+", default=["A"], help="one or more of A B C D")
     parser.add_argument("--effort", default=None, help="override LLM_REASONING_EFFORT for answering")
     parser.add_argument("--retrieval-only", action="store_true", help="retrieval metrics only (no answers/judge)")
+    parser.add_argument("--corpus", choices=sorted(CORPORA), default="small",
+                        help="small = data/raw (17 chunks); large = + data/raw_extended (204 chunks)")
     parser.add_argument("--questions", type=Path, default=ROOT / "evals" / "questions.jsonl")
     parser.add_argument("--out", type=Path, default=ROOT / "evals" / "results")
     parser.add_argument("--limit", type=int, default=None, help="first N questions (smoke test)")
@@ -251,7 +269,7 @@ def main() -> None:
                   min_interval_s=args.min_interval)
     items = load_eval_set(args.questions)[: args.limit]
     for name in args.config:
-        run(name, args.effort, args.retrieval_only, items, args.out, args.top_k)
+        run(name, args.effort, args.retrieval_only, items, args.out, args.top_k, args.corpus)
 
 
 if __name__ == "__main__":

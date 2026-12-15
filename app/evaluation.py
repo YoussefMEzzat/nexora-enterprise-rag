@@ -24,6 +24,9 @@ class EvalItem:
     answerable: bool
     tags: list[str]
     evidence: list[str]
+    # "small": answerable from data/raw alone (valid on both corpora);
+    # "large": targets documents that exist only in the extended corpus (data/raw_extended)
+    corpus: str = "small"
 
     @property
     def all_targets_required(self) -> bool:
@@ -44,6 +47,7 @@ def load_eval_set(path: Path) -> list[EvalItem]:
             id=row["id"], question=row["question"], language=row["language"],
             expected_answer=row["expected_answer"], targets=list(zip(sources, places)),
             answerable=row["answerable"], tags=row.get("tags", []), evidence=row.get("evidence", []),
+            corpus=row.get("corpus", "small"),
         ))
     return items
 

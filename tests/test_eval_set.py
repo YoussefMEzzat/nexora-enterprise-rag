@@ -37,13 +37,29 @@ def items():
 def units():
     """(source, page or section) -> text of that citable unit."""
     out = {}
-    for doc in load_directory(RAW):
+    for doc in load_directory(RAW) + load_directory(RAW.parent / "raw_extended"):
         for page in doc.pages:
             out[(doc.source, page.page if page.page is not None else page.section)] = _squash(page.text)
     return out
 
 
+def test_hard_questions_target_the_extended_corpus(items):
+    hard = [i for i in items if i.corpus == "large"]
+    assert 15 <= len(hard) <= 20
+    assert all(i.id.startswith("h") and i.answerable for i in hard)
+    assert sum(i.language.startswith("ar") for i in hard) >= 5
+    assert sum("distractor" in i.tags for i in hard) >= 10
+
+
+def test_original_questions_only_need_the_original_corpus(items):
+    originals = {d.source for d in load_directory(RAW)}
+    for item in items:
+        if item.corpus == "small":
+            assert {s for s, _ in item.targets} <= originals, item.id
+
+
 def test_eval_set_shape(items):
+    items = [i for i in items if i.corpus == "small"]
     assert len(items) == 50
     assert len({i.id for i in items}) == 50
     assert sum(not i.answerable for i in items) == 8
