@@ -32,6 +32,12 @@ class Settings:
 
     # Retrieval
     top_k: int = int(os.getenv("TOP_K", "5"))
+    # A = dense, B = hybrid BM25 + dense (RRF), C = B + reranker, D = C + query rewriting
+    retrieval_config: str = os.getenv("RETRIEVAL_CONFIG", "A").upper()
+    # Candidates per retriever before fusion / reranking ("retrieve 20 -> top 5")
+    candidate_k: int = int(os.getenv("RETRIEVAL_CANDIDATES", "20"))
+    rrf_k: int = int(os.getenv("RRF_K", "60"))
+    reranker_model: str = os.getenv("RERANKER_MODEL", "BAAI/bge-reranker-v2-m3")
 
     # LLM: any OpenAI-compatible endpoint (OpenAI, Groq, Gemini, Ollama, ...)
     llm_base_url: str | None = os.getenv("LLM_BASE_URL") or None
@@ -43,6 +49,13 @@ class Settings:
     # Week 2 judge deliberately does not use this setting and keeps the default.
     llm_reasoning_effort: str | None = os.getenv("LLM_REASONING_EFFORT") or None
     llm_max_retries: int = int(os.getenv("LLM_MAX_RETRIES", "6"))
+    # Minimum seconds between two real LLM requests (0 = no pacing). Evals set this so a
+    # 50-question run does not burst past free-tier requests-per-minute limits.
+    llm_min_interval_s: float = float(os.getenv("LLM_MIN_INTERVAL_S", "0"))
+
+    # LLM-as-judge for evals. Defaults to the answering model, at temperature 0 and the
+    # provider-default reasoning effort (a grader should think, not be fast).
+    judge_model: str = os.getenv("JUDGE_MODEL") or os.getenv("LLM_MODEL", "gpt-4o-mini")
 
 
 settings = Settings()

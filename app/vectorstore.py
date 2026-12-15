@@ -23,6 +23,7 @@ class SearchHit:
     score: float
     text: str
     payload: dict
+    id: str | None = None  # Qdrant point id: the key for fusing rankings from several retrievers
 
 
 @lru_cache(maxsize=1)
@@ -94,7 +95,26 @@ class VectorStore:
         result = self.client.query_points(
             self.collection, query=vector, limit=top_k, query_filter=query_filter, with_payload=True,
         )
-        return [SearchHit(score=p.score, text=p.payload["text"], payload=p.payload) for p in result.points]
+        return [SearchHit(score=p.score, text=p.payload["text"], payload=p.payload, id=str(p.id))
+                for p in result.points]
+
+    def count(self) -> int:
+        if not self.client.collection_exists(self.collection):
+            return 0
+        return self.client.count(self.collection, exact=True).count
+
+    def all_chunks(self) -> list[SearchHit]:
+        """Every chunk (score 0). Feeds the in-memory BM25 index; fine at this corpus size."""
+        if not self.client.collection_exists(self.collection):
+            return []
+        hits: list[SearchHit] = []
+        offset = None
+        while True:
+            points, offset = self.client.scroll(self.collection, limit=256, offset=offset, with_payload=True)
+            hits.extend(SearchHit(score=0.0, text=p.payload["text"], payload=p.payload, id=str(p.id))
+                        for p in points)
+            if offset is None:
+                return sorted(hits, key=lambda h: (h.payload.get("source") or "", h.payload.get("chunk_index", 0)))
 
     def list_documents(self) -> list[dict]:
         if not self.client.collection_exists(self.collection):
