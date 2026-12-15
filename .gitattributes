@@ -1,0 +1,5 @@
+# Text files: normalise to LF in the repo, whatever the OS
+* text=auto eol=lf
+# Source documents are binary: reportlab PDFs look like ASCII, and CRLF conversion would corrupt them
+*.pdf  binary
+*.docx binary

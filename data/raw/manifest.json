@@ -1,0 +1,75 @@
+{
+  "hr_policy_en.pdf": {
+    "title": "Human Resources Policy",
+    "department": "HR",
+    "language": "en",
+    "confidentiality": "internal",
+    "allowed_roles": [
+      "employee",
+      "manager",
+      "hr",
+      "finance",
+      "admin"
+    ]
+  },
+  "it_security_policy_en.pdf": {
+    "title": "Information Security Policy",
+    "department": "IT",
+    "language": "en",
+    "confidentiality": "internal",
+    "allowed_roles": [
+      "employee",
+      "manager",
+      "hr",
+      "finance",
+      "admin"
+    ]
+  },
+  "travel_expense_policy_en.pdf": {
+    "title": "Travel and Expense Policy",
+    "department": "Finance",
+    "language": "en",
+    "confidentiality": "internal",
+    "allowed_roles": [
+      "manager",
+      "finance",
+      "admin"
+    ]
+  },
+  "salary_bands_2026_en.pdf": {
+    "title": "Salary Bands 2026",
+    "department": "HR",
+    "language": "en",
+    "confidentiality": "restricted",
+    "allowed_roles": [
+      "hr",
+      "admin"
+    ]
+  },
+  "incentives_policy_ar.docx": {
+    "title": "لائحة الحوافز والمكافآت",
+    "department": "HR",
+    "language": "ar",
+    "confidentiality": "internal",
+    "allowed_roles": [
+      "employee",
+      "manager",
+      "hr",
+      "finance",
+      "admin"
+    ]
+  },
+  "onboarding_guide_ar.docx": {
+    "title": "دليل الموظف الجديد",
+    "department": "HR",
+    "language": "ar",
+    "confidentiality": "internal",
+    "allowed_roles": [
+      "employee",
+      "manager",
+      "hr",
+      "finance",
+      "admin"
+    ]
+  }
+}
