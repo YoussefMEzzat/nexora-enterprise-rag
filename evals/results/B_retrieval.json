@@ -1,0 +1,3132 @@
+{
+  "summary": {
+    "config": "B",
+    "run_name": "B_retrieval",
+    "retrieval_only": true,
+    "complete": true,
+    "stopped_reason": null,
+    "date": "2026-12-15T15:35:19+00:00",
+    "llm_model": "gemini-4-hydrogen",
+    "reasoning_effort": "low",
+    "judge_model": "gemini-4-hydrogen",
+    "embedding_model": "intfloat/multilingual-e5-base",
+    "reranker_model": null,
+    "top_k": 5,
+    "candidate_k": 20,
+    "rrf_k": 60,
+    "wall_clock_s": 1.0,
+    "n_questions": 50,
+    "n_answerable": 42,
+    "retrieval": {
+      "hit@1": 0.5,
+      "hit@5": 0.7380952380952381,
+      "mrr": 0.5674603174603174,
+      "all_targets@5 (multi-doc questions)": {
+        "value": 0.3333333333333333,
+        "n": 3
+      },
+      "by_group": {
+        "cross-lingual": {
+          "hit@1": {
+            "value": 0.17391304347826086,
+            "n": 23
+          },
+          "hit@5": {
+            "value": 0.5217391304347826,
+            "n": 23
+          },
+          "mrr": {
+            "value": 0.2608695652173913,
+            "n": 23
+          }
+        },
+        "arabic questions": {
+          "hit@1": {
+            "value": 0.3181818181818182,
+            "n": 22
+          },
+          "hit@5": {
+            "value": 0.5909090909090909,
+            "n": 22
+          },
+          "mrr": {
+            "value": 0.3946969696969697,
+            "n": 22
+          }
+        },
+        "english questions": {
+          "hit@1": {
+            "value": 0.7,
+            "n": 20
+          },
+          "hit@5": {
+            "value": 0.9,
+            "n": 20
+          },
+          "mrr": {
+            "value": 0.7575000000000001,
+            "n": 20
+          }
+        },
+        "inference": {
+          "hit@1": {
+            "value": 0.6666666666666666,
+            "n": 12
+          },
+          "hit@5": {
+            "value": 0.9166666666666666,
+            "n": 12
+          },
+          "mrr": {
+            "value": 0.7208333333333333,
+            "n": 12
+          }
+        }
+      },
+      "retrieval_ms_p50": 20.0,
+      "retrieval_ms_p95": 24.549999999999997
+    },
+    "tokens": {
+      "total": {},
+      "mean_per_question": {}
+    }
+  },
+  "rows": [
+    {
+      "id": "q01",
+      "question": "What are the standard working hours at Nexora Tech?",
+      "language": "en",
+      "tags": [],
+      "answerable": true,
+      "expected_answer": "Sunday to Thursday, 9:00 AM to 5:00 PM (Cairo time), with a one-hour lunch break.",
+      "expected": [
+        {
+          "source": "hr_policy_en.pdf",
+          "page_or_section": 1
+        }
+      ],
+      "queries": [
+        "What are the standard working hours at Nexora Tech?"
+      ],
+      "timings": {
+        "search_ms": 21,
+        "retrieval_ms": 21
+      },
+      "tokens": {},
+      "retrieved": [
+        {
+          "source": "hr_policy_en.pdf",
+          "page": 1,
+          "section": "1. Working Hours",
+          "score": 0.0328
+        },
+        {
+          "source": "it_security_policy_en.pdf",
+          "page": 1,
+          "section": "1. Passwords and Authentication",
+          "score": 0.0313
+        },
+        {
+          "source": "travel_expense_policy_en.pdf",
+          "page": 1,
+          "section": "1. Approval",
+          "score": 0.0313
+        },
+        {
+          "source": "salary_bands_2026_en.pdf",
+          "page": 1,
+          "section": "1. Engineering Bands (monthly gross, EGP)",
+          "score": 0.0312
+        },
+        {
+          "source": "it_security_policy_en.pdf",
+          "page": 2,
+          "section": "3. Remote Access",
+          "score": 0.0306
+        }
+      ],
+      "retrieval": {
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "rr": 1.0,
+        "first_relevant_rank": 1
+      }
+    },
+    {
+      "id": "q02",
+      "question": "ينفع أبدأ شغل الساعة 10 الصبح؟",
+      "language": "ar-eg",
+      "tags": [
+        "cross-lingual",
+        "inference"
+      ],
+      "answerable": true,
+      "expected_answer": "أيوه، البداية المرنة مسموحة في أي وقت بين 8:00 و10:30 الصبح بشرط إنك تكمل 8 ساعات شغل في اليوم.",
+      "expected": [
+        {
+          "source": "hr_policy_en.pdf",
+          "page_or_section": 1
+        }
+      ],
+      "queries": [
+        "ينفع أبدأ شغل الساعة 10 الصبح؟"
+      ],
+      "timings": {
+        "search_ms": 17,
+        "retrieval_ms": 17
+      },
+      "tokens": {},
+      "retrieved": [
+        {
+          "source": "incentives_policy_ar.docx",
+          "page": null,
+          "section": "رابعاً: بدل العمل الإضافي",
+          "score": 0.0325
+        },
+        {
+          "source": "onboarding_guide_ar.docx",
+          "page": null,
+          "section": "التواصل الداخلي",
+          "score": 0.0313
+        },
+        {
+          "source": "incentives_policy_ar.docx",
+          "page": null,
+          "section": "ثانياً: حافز ترشيح الموظفين",
+          "score": 0.031
+        },
+        {
+          "source": "hr_policy_en.pdf",
+          "page": 2,
+          "section": "3. Annual Leave",
+          "score": 0.0301
+        },
+        {
+          "source": "hr_policy_en.pdf",
+          "page": 1,
+          "section": "1. Working Hours",
+          "score": 0.0299
+        }
+      ],
+      "retrieval": {
+        "hit@1": 0.0,
+        "hit@5": 1.0,
+        "rr": 0.2,
+        "first_relevant_rank": 5
+      }
+    },
+    {
+      "id": "q03",
+      "question": "كم يوماً في الأسبوع يمكنني العمل عن بُعد؟",
+      "language": "ar-msa",
+      "tags": [
+        "cross-lingual"
+      ],
+      "answerable": true,
+      "expected_answer": "حتى يومين في الأسبوع، بعد إتمام فترة الاختبار.",
+      "expected": [
+        {
+          "source": "hr_policy_en.pdf",
+          "page_or_section": 1
+        }
+      ],
+      "queries": [
+        "كم يوماً في الأسبوع يمكنني العمل عن بُعد؟"
+      ],
+      "timings": {
+        "search_ms": 17,
+        "retrieval_ms": 17
+      },
+      "tokens": {},
+      "retrieved": [
+        {
+          "source": "incentives_policy_ar.docx",
+          "page": null,
+          "section": "رابعاً: بدل العمل الإضافي",
+          "score": 0.0325
+        },
+        {
+          "source": "onboarding_guide_ar.docx",
+          "page": null,
+          "section": "الأسبوع الأول",
+          "score": 0.0325
+        },
+        {
+          "source": "onboarding_guide_ar.docx",
+          "page": null,
+          "section": "المزايا",
+          "score": 0.0318
+        },
+        {
+          "source": "incentives_policy_ar.docx",
+          "page": null,
+          "section": "أولاً: المكافأة السنوية",
+          "score": 0.0156
+        },
+        {
+          "source": "onboarding_guide_ar.docx",
+          "page": null,
+          "section": "التواصل الداخلي",
+          "score": 0.0154
+        }
+      ],
+      "retrieval": {
+        "hit@1": 0.0,
+        "hit@5": 0.0,
+        "rr": 0.0,
+        "first_relevant_rank": null
+      }
+    },
+    {
+      "id": "q04",
+      "question": "Who has to approve a fully remote work arrangement, and how often is it reviewed?",
+      "language": "en",
+      "tags": [
+        "multi-part"
+      ],
+      "answerable": true,
+      "expected_answer": "Written approval from the department head and the HR Director; it is reviewed every 6 months.",
+      "expected": [
+        {
+          "source": "hr_policy_en.pdf",
+          "page_or_section": 1
+        }
+      ],
+      "queries": [
+        "Who has to approve a fully remote work arrangement, and how often is it reviewed?"
+      ],
+      "timings": {
+        "search_ms": 21,
+        "retrieval_ms": 21
+      },
+      "tokens": {},
+      "retrieved": [
+        {
+          "source": "hr_policy_en.pdf",
+          "page": 1,
+          "section": "1. Working Hours",
+          "score": 0.0323
+        },
+        {
+          "source": "it_security_policy_en.pdf",
+          "page": 2,
+          "section": "3. Remote Access",
+          "score": 0.0323
+        },
+        {
+          "source": "hr_policy_en.pdf",
+          "page": 2,
+          "section": "3. Annual Leave",
+          "score": 0.0312
+        },
+        {
+          "source": "hr_policy_en.pdf",
+          "page": 3,
+          "section": "5. Parental Leave",
+          "score": 0.0304
+        },
+        {
+          "source": "salary_bands_2026_en.pdf",
+          "page": 1,
+          "section": "1. Engineering Bands (monthly gross, EGP)",
+          "score": 0.0303
+        }
+      ],
+      "retrieval": {
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "rr": 1.0,
+        "first_relevant_rank": 1
+      }
+    },
+    {
+      "id": "q05",
+      "question": "How many annual leave days do I get with 3 years of experience?",
+      "language": "en",
+      "tags": [
+        "inference"
+      ],
+      "answerable": true,
+      "expected_answer": "21 working days of paid annual leave per year (less than 10 years of experience).",
+      "expected": [
+        {
+          "source": "hr_policy_en.pdf",
+          "page_or_section": 2
+        }
+      ],
+      "queries": [
+        "How many annual leave days do I get with 3 years of experience?"
+      ],
+      "timings": {
+        "search_ms": 19,
+        "retrieval_ms": 19
+      },
+      "tokens": {},
+      "retrieved": [
+        {
+          "source": "hr_policy_en.pdf",
+          "page": 2,
+          "section": "3. Annual Leave",
+          "score": 0.0328
+        },
+        {
+          "source": "hr_policy_en.pdf",
+          "page": 2,
+          "section": "3. Annual Leave",
+          "score": 0.0323
+        },
+        {
+          "source": "hr_policy_en.pdf",
+          "page": 3,
+          "section": "5. Parental Leave",
+          "score": 0.0318
+        },
+        {
+          "source": "salary_bands_2026_en.pdf",
+          "page": 1,
+          "section": "1. Engineering Bands (monthly gross, EGP)",
+          "score": 0.031
+        },
+        {
+          "source": "travel_expense_policy_en.pdf",
+          "page": 2,
+          "section": "3. Flights",
+          "score": 0.031
+        }
+      ],
+      "retrieval": {
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "rr": 1.0,
+        "first_relevant_rank": 1
+      }
+    },
+    {
+      "id": "q06",
+      "question": "كام يوم إجازة لو عندي 12 سنة خبرة؟",
+      "language": "ar-eg",
+      "tags": [
+        "cross-lingual",
+        "inference"
+      ],
+      "answerable": true,
+      "expected_answer": "30 يوم عمل إجازة سنوية مدفوعة (10 سنين خبرة أو أكتر).",
+      "expected": [
+        {
+          "source": "hr_policy_en.pdf",
+          "page_or_section": 2
+        }
+      ],
+      "queries": [
+        "كام يوم إجازة لو عندي 12 سنة خبرة؟"
+      ],
+      "timings": {
+        "search_ms": 19,
+        "retrieval_ms": 19
+      },
+      "tokens": {},
+      "retrieved": [
+        {
+          "source": "onboarding_guide_ar.docx",
+          "page": null,
+          "section": "الأسبوع الأول",
+          "score": 0.0318
+        },
+        {
+          "source": "onboarding_guide_ar.docx",
+          "page": null,
+          "section": "المزايا",
+          "score": 0.0313
+        },
+        {
+          "source": "onboarding_guide_ar.docx",
+          "page": null,
+          "section": "التواصل الداخلي",
+          "score": 0.0311
+        },
+        {
+          "source": "incentives_policy_ar.docx",
+          "page": null,
+          "section": "أولاً: المكافأة السنوية",
+          "score": 0.0164
+        },
+        {
+          "source": "incentives_policy_ar.docx",
+          "page": null,
+          "section": "رابعاً: بدل العمل الإضافي",
+          "score": 0.0161
+        }
+      ],
+      "retrieval": {
+        "hit@1": 0.0,
+        "hit@5": 0.0,
+        "rr": 0.0,
+        "first_relevant_rank": null
+      }
+    },
+    {
+      "id": "q07",
+      "question": "كم يوماً من الإجازة السنوية غير المستخدمة يمكن ترحيله إلى العام التالي، ومتى تنتهي صلاحيته؟",
+      "language": "ar-msa",
+      "tags": [
+        "cross-lingual",
+        "multi-part"
+      ],
+      "answerable": true,
+      "expected_answer": "حتى 7 أيام، وتنتهي الأيام المرحّلة في 31 مارس.",
+      "expected": [
+        {
+          "source": "hr_policy_en.pdf",
+          "page_or_section": 2
+        }
+      ],
+      "queries": [
+        "كم يوماً من الإجازة السنوية غير المستخدمة يمكن ترحيله إلى العام التالي، ومتى تنتهي صلاحيته؟"
+      ],
+      "timings": {
+        "search_ms": 25,
+        "retrieval_ms": 25
+      },
+      "tokens": {},
+      "retrieved": [
+        {
+          "source": "incentives_policy_ar.docx",
+          "page": null,
+          "section": "أولاً: المكافأة السنوية",
+          "score": 0.0325
+        },
+        {
+          "source": "incentives_policy_ar.docx",
+          "page": null,
+          "section": "ثانياً: حافز ترشيح الموظفين",
+          "score": 0.032
+        },
+        {
+          "source": "onboarding_guide_ar.docx",
+          "page": null,
+          "section": "التواصل الداخلي",
+          "score": 0.0303
+        },
+        {
+          "source": "onboarding_guide_ar.docx",
+          "page": null,
+          "section": "نبذة عن الشركة",
+          "score": 0.0294
+        },
+        {
+          "source": "incentives_policy_ar.docx",
+          "page": null,
+          "section": "رابعاً: بدل العمل الإضافي",
+          "score": 0.0164
+        }
+      ],
+      "retrieval": {
+        "hit@1": 0.0,
+        "hit@5": 0.0,
+        "rr": 0.0,
+        "first_relevant_rank": null
+      }
+    },
+    {
+      "id": "q08",
+      "question": "I'm 52 years old with 6 years of experience. How many annual leave days do I get?",
+      "language": "en",
+      "tags": [
+        "inference"
+      ],
+      "answerable": true,
+      "expected_answer": "30 working days, because employees aged 50 and above get 30 days regardless of experience.",
+      "expected": [
+        {
+          "source": "hr_policy_en.pdf",
+          "page_or_section": 2
+        }
+      ],
+      "queries": [
+        "I'm 52 years old with 6 years of experience. How many annual leave days do I get?"
+      ],
+      "timings": {
+        "search_ms": 24,
+        "retrieval_ms": 24
+      },
+      "tokens": {},
+      "retrieved": [
+        {
+          "source": "hr_policy_en.pdf",
+          "page": 2,
+          "section": "3. Annual Leave",
+          "score": 0.0328
+        },
+        {
+          "source": "hr_policy_en.pdf",
+          "page": 2,
+          "section": "3. Annual Leave",
+          "score": 0.032
+        },
+        {
+          "source": "hr_policy_en.pdf",
+          "page": 3,
+          "section": "5. Parental Leave",
+          "score": 0.032
+        },
+        {
+          "source": "salary_bands_2026_en.pdf",
+          "page": 1,
+          "section": "1. Engineering Bands (monthly gross, EGP)",
+          "score": 0.0308
+        },
+        {
+          "source": "travel_expense_policy_en.pdf",
+          "page": 2,
+          "section": "3. Flights",
+          "score": 0.0308
+        }
+      ],
+      "retrieval": {
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "rr": 1.0,
+        "first_relevant_rank": 1
+      }
+    },
+    {
+      "id": "q09",
+      "question": "عايز آخد إجازة 5 أيام، لازم أقدم الطلب قبلها بقد إيه؟",
+      "language": "ar-eg",
+      "tags": [
+        "cross-lingual",
+        "inference"
+      ],
+      "answerable": true,
+      "expected_answer": "قبلها بـ 14 يوم على الأقل من خلال بوابة الموارد البشرية، لأن أي طلب 3 أيام أو أكتر لازم يتقدم قبلها بـ 14 يوم.",
+      "expected": [
+        {
+          "source": "hr_policy_en.pdf",
+          "page_or_section": 2
+        }
+      ],
+      "queries": [
+        "عايز آخد إجازة 5 أيام، لازم أقدم الطلب قبلها بقد إيه؟"
+      ],
+      "timings": {
+        "search_ms": 21,
+        "retrieval_ms": 21
+      },
+      "tokens": {},
+      "retrieved": [
+        {
+          "source": "incentives_policy_ar.docx",
+          "page": null,
+          "section": "رابعاً: بدل العمل الإضافي",
+          "score": 0.0328
+        },
+        {
+          "source": "onboarding_guide_ar.docx",
+          "page": null,
+          "section": "الأسبوع الأول",
+          "score": 0.0323
+        },
+        {
+          "source": "it_security_policy_en.pdf",
+          "page": 1,
+          "section": "1. Passwords and Authentication",
+          "score": 0.0305
+        },
+        {
+          "source": "hr_policy_en.pdf",
+          "page": 3,
+          "section": "5. Parental Leave",
+          "score": 0.0298
+        },
+        {
+          "source": "hr_policy_en.pdf",
+          "page": 2,
+          "section": "3. Annual Leave",
+          "score": 0.0294
+        }
+      ],
+      "retrieval": {
+        "hit@1": 0.0,
+        "hit@5": 1.0,
+        "rr": 0.2,
+        "first_relevant_rank": 5
+      }
+    },
+    {
+      "id": "q10",
+      "question": "Can I use my annual leave while I'm still on probation?",
+      "language": "en",
+      "tags": [],
+      "answerable": true,
+      "expected_answer": "Only partly: during the first 6 months of employment (probation) you accrue leave but may not use more than 5 days.",
+      "expected": [
+        {
+          "source": "hr_policy_en.pdf",
+          "page_or_section": 2
+        }
+      ],
+      "queries": [
+        "Can I use my annual leave while I'm still on probation?"
+      ],
+      "timings": {
+        "search_ms": 19,
+        "retrieval_ms": 19
+      },
+      "tokens": {},
+      "retrieved": [
+        {
+          "source": "hr_policy_en.pdf",
+          "page": 3,
+          "section": "5. Parental Leave",
+          "score": 0.0325
+        },
+        {
+          "source": "hr_policy_en.pdf",
+          "page": 2,
+          "section": "3. Annual Leave",
+          "score": 0.0325
+        },
+        {
+          "source": "hr_policy_en.pdf",
+          "page": 2,
+          "section": "3. Annual Leave",
+          "score": 0.0318
+        },
+        {
+          "source": "hr_policy_en.pdf",
+          "page": 1,
+          "section": "1. Working Hours",
+          "score": 0.0308
+        },
+        {
+          "source": "salary_bands_2026_en.pdf",
+          "page": 1,
+          "section": "1. Engineering Bands (monthly gross, EGP)",
+          "score": 0.0299
+        }
+      ],
+      "retrieval": {
+        "hit@1": 0.0,
+        "hit@5": 1.0,
+        "rr": 0.5,
+        "first_relevant_rank": 2
+      }
+    },
+    {
+      "id": "q11",
+      "question": "لو تعبت يومين بس، محتاج شهادة طبية؟",
+      "language": "ar-eg",
+      "tags": [
+        "cross-lingual"
+      ],
+      "answerable": true,
+      "expected_answer": "لا، الإجازة المرضية لحد يومين متتاليين مش محتاجة شهادة طبية.",
+      "expected": [
+        {
+          "source": "hr_policy_en.pdf",
+          "page_or_section": 2
+        }
+      ],
+      "queries": [
+        "لو تعبت يومين بس، محتاج شهادة طبية؟"
+      ],
+      "timings": {
+        "search_ms": 20,
+        "retrieval_ms": 20
+      },
+      "tokens": {},
+      "retrieved": [
+        {
+          "source": "hr_policy_en.pdf",
+          "page": 2,
+          "section": "3. Annual Leave",
+          "score": 0.0164
+        },
+        {
+          "source": "onboarding_guide_ar.docx",
+          "page": null,
+          "section": "الأسبوع الأول",
+          "score": 0.0161
+        },
+        {
+          "source": "incentives_policy_ar.docx",
+          "page": null,
+          "section": "رابعاً: بدل العمل الإضافي",
+          "score": 0.0159
+        },
+        {
+          "source": "onboarding_guide_ar.docx",
+          "page": null,
+          "section": "المزايا",
+          "score": 0.0156
+        },
+        {
+          "source": "incentives_policy_ar.docx",
+          "page": null,
+          "section": "ثالثاً: بدل التعلم والتطوير",
+          "score": 0.0154
+        }
+      ],
+      "retrieval": {
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "rr": 1.0,
+        "first_relevant_rank": 1
+      }
+    },
+    {
+      "id": "q12",
+      "question": "How is sick leave paid?",
+      "language": "en",
+      "tags": [],
+      "answerable": true,
+      "expected_answer": "Full pay for the first 30 days of sick leave per year, then 75% of pay for the following 60 days.",
+      "expected": [
+        {
+          "source": "hr_policy_en.pdf",
+          "page_or_section": 2
+        }
+      ],
+      "queries": [
+        "How is sick leave paid?"
+      ],
+      "timings": {
+        "search_ms": 17,
+        "retrieval_ms": 17
+      },
+      "tokens": {},
+      "retrieved": [
+        {
+          "source": "hr_policy_en.pdf",
+          "page": 2,
+          "section": "3. Annual Leave",
+          "score": 0.0325
+        },
+        {
+          "source": "hr_policy_en.pdf",
+          "page": 2,
+          "section": "3. Annual Leave",
+          "score": 0.0325
+        },
+        {
+          "source": "hr_policy_en.pdf",
+          "page": 3,
+          "section": "5. Parental Leave",
+          "score": 0.0318
+        },
+        {
+          "source": "travel_expense_policy_en.pdf",
+          "page": 2,
+          "section": "3. Flights",
+          "score": 0.031
+        },
+        {
+          "source": "incentives_policy_ar.docx",
+          "page": null,
+          "section": "رابعاً: بدل العمل الإضافي",
+          "score": 0.0156
+        }
+      ],
+      "retrieval": {
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "rr": 1.0,
+        "first_relevant_rank": 1
+      }
+    },
+    {
+      "id": "q13",
+      "question": "ما مدة إجازة الأمومة؟",
+      "language": "ar-msa",
+      "tags": [
+        "cross-lingual"
+      ],
+      "answerable": true,
+      "expected_answer": "4 أشهر مدفوعة الأجر بالكامل.",
+      "expected": [
+        {
+          "source": "hr_policy_en.pdf",
+          "page_or_section": 3
+        }
+      ],
+      "queries": [
+        "ما مدة إجازة الأمومة؟"
+      ],
+      "timings": {
+        "search_ms": 17,
+        "retrieval_ms": 17
+      },
+      "tokens": {},
+      "retrieved": [
+        {
+          "source": "incentives_policy_ar.docx",
+          "page": null,
+          "section": "أولاً: المكافأة السنوية",
+          "score": 0.0164
+        },
+        {
+          "source": "onboarding_guide_ar.docx",
+          "page": null,
+          "section": "المزايا",
+          "score": 0.0161
+        },
+        {
+          "source": "onboarding_guide_ar.docx",
+          "page": null,
+          "section": "الأسبوع الأول",
+          "score": 0.0159
+        },
+        {
+          "source": "incentives_policy_ar.docx",
+          "page": null,
+          "section": "رابعاً: بدل العمل الإضافي",
+          "score": 0.0156
+        },
+        {
+          "source": "incentives_policy_ar.docx",
+          "page": null,
+          "section": "ثالثاً: بدل التعلم والتطوير",
+          "score": 0.0154
+        }
+      ],
+      "retrieval": {
+        "hit@1": 0.0,
+        "hit@5": 0.0,
+        "rr": 0.0,
+        "first_relevant_rank": null
+      }
+    },
+    {
+      "id": "q14",
+      "question": "How long is paternity leave and by when must it be taken?",
+      "language": "en",
+      "tags": [
+        "multi-part"
+      ],
+      "answerable": true,
+      "expected_answer": "10 working days of fully paid paternity leave, to be used within 3 months of the child's birth.",
+      "expected": [
+        {
+          "source": "hr_policy_en.pdf",
+          "page_or_section": 3
+        }
+      ],
+      "queries": [
+        "How long is paternity leave and by when must it be taken?"
+      ],
+      "timings": {
+        "search_ms": 20,
+        "retrieval_ms": 20
+      },
+      "tokens": {},
+      "retrieved": [
+        {
+          "source": "hr_policy_en.pdf",
+          "page": 3,
+          "section": "5. Parental Leave",
+          "score": 0.0328
+        },
+        {
+          "source": "hr_policy_en.pdf",
+          "page": 2,
+          "section": "3. Annual Leave",
+          "score": 0.032
+        },
+        {
+          "source": "hr_policy_en.pdf",
+          "page": 2,
+          "section": "3. Annual Leave",
+          "score": 0.0318
+        },
+        {
+          "source": "it_security_policy_en.pdf",
+          "page": 1,
+          "section": "1. Passwords and Authentication",
+          "score": 0.0313
+        },
+        {
+          "source": "travel_expense_policy_en.pdf",
+          "page": 2,
+          "section": "3. Flights",
+          "score": 0.0306
+        }
+      ],
+      "retrieval": {
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "rr": 1.0,
+        "first_relevant_rank": 1
+      }
+    },
+    {
+      "id": "q15",
+      "question": "فترة الاختبار للموظف الجديد كام شهر؟",
+      "language": "ar-eg",
+      "tags": [
+        "cross-lingual"
+      ],
+      "answerable": true,
+      "expected_answer": "3 شهور.",
+      "expected": [
+        {
+          "source": "hr_policy_en.pdf",
+          "page_or_section": 3
+        },
+        {
+          "source": "incentives_policy_ar.docx",
+          "page_or_section": "ثانياً: حافز ترشيح الموظفين"
+        }
+      ],
+      "queries": [
+        "فترة الاختبار للموظف الجديد كام شهر؟"
+      ],
+      "timings": {
+        "search_ms": 18,
+        "retrieval_ms": 18
+      },
+      "tokens": {},
+      "retrieved": [
+        {
+          "source": "onboarding_guide_ar.docx",
+          "page": null,
+          "section": "الأسبوع الأول",
+          "score": 0.0325
+        },
+        {
+          "source": "incentives_policy_ar.docx",
+          "page": null,
+          "section": "ثانياً: حافز ترشيح الموظفين",
+          "score": 0.0325
+        },
+        {
+          "source": "incentives_policy_ar.docx",
+          "page": null,
+          "section": "أولاً: المكافأة السنوية",
+          "score": 0.0318
+        },
+        {
+          "source": "incentives_policy_ar.docx",
+          "page": null,
+          "section": "ثالثاً: بدل التعلم والتطوير",
+          "score": 0.0308
+        },
+        {
+          "source": "onboarding_guide_ar.docx",
+          "page": null,
+          "section": "التواصل الداخلي",
+          "score": 0.0306
+        }
+      ],
+      "retrieval": {
+        "hit@1": 0.0,
+        "hit@5": 1.0,
+        "rr": 0.5,
+        "first_relevant_rank": 2
+      }
+    },
+    {
+      "id": "q16",
+      "question": "Are SMS codes accepted for MFA, and how much is the referral bonus for a non-technical role?",
+      "language": "en",
+      "tags": [
+        "multi-part",
+        "cross-lingual"
+      ],
+      "answerable": true,
+      "expected_answer": "No, SMS codes are not accepted (only an authenticator app or a hardware key); the referral bonus for a non-technical role is 5,000 EGP.",
+      "expected": [
+        {
+          "source": "it_security_policy_en.pdf",
+          "page_or_section": 1
+        },
+        {
+          "source": "incentives_policy_ar.docx",
+          "page_or_section": "ثانياً: حافز ترشيح الموظفين"
+        }
+      ],
+      "queries": [
+        "Are SMS codes accepted for MFA, and how much is the referral bonus for a non-technical role?"
+      ],
+      "timings": {
+        "search_ms": 22,
+        "retrieval_ms": 22
+      },
+      "tokens": {},
+      "retrieved": [
+        {
+          "source": "it_security_policy_en.pdf",
+          "page": 1,
+          "section": "1. Passwords and Authentication",
+          "score": 0.0328
+        },
+        {
+          "source": "hr_policy_en.pdf",
+          "page": 2,
+          "section": "3. Annual Leave",
+          "score": 0.0161
+        },
+        {
+          "source": "salary_bands_2026_en.pdf",
+          "page": 1,
+          "section": "1. Engineering Bands (monthly gross, EGP)",
+          "score": 0.0159
+        },
+        {
+          "source": "hr_policy_en.pdf",
+          "page": 2,
+          "section": "3. Annual Leave",
+          "score": 0.0156
+        },
+        {
+          "source": "incentives_policy_ar.docx",
+          "page": null,
+          "section": "رابعاً: بدل العمل الإضافي",
+          "score": 0.0154
+        }
+      ],
+      "retrieval": {
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "rr": 1.0,
+        "first_relevant_rank": 1,
+        "all_targets@5": 0.0
+      }
+    },
+    {
+      "id": "q17",
+      "question": "What is the daily allowance for a business trip to Dubai?",
+      "language": "en",
+      "tags": [
+        "inference"
+      ],
+      "answerable": true,
+      "expected_answer": "120 USD per day: Dubai is in the Gulf, and travel to the Gulf countries and Europe gets 120 USD instead of the standard 90 USD.",
+      "expected": [
+        {
+          "source": "travel_expense_policy_en.pdf",
+          "page_or_section": 1
+        }
+      ],
+      "queries": [
+        "What is the daily allowance for a business trip to Dubai?"
+      ],
+      "timings": {
+        "search_ms": 20,
+        "retrieval_ms": 20
+      },
+      "tokens": {},
+      "retrieved": [
+        {
+          "source": "travel_expense_policy_en.pdf",
+          "page": 1,
+          "section": "1. Approval",
+          "score": 0.0328
+        },
+        {
+          "source": "travel_expense_policy_en.pdf",
+          "page": 2,
+          "section": "3. Flights",
+          "score": 0.0323
+        },
+        {
+          "source": "incentives_policy_ar.docx",
+          "page": null,
+          "section": "رابعاً: بدل العمل الإضافي",
+          "score": 0.0159
+        },
+        {
+          "source": "onboarding_guide_ar.docx",
+          "page": null,
+          "section": "الأسبوع الأول",
+          "score": 0.0156
+        },
+        {
+          "source": "incentives_policy_ar.docx",
+          "page": null,
+          "section": "ثالثاً: بدل التعلم والتطوير",
+          "score": 0.0154
+        }
+      ],
+      "retrieval": {
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "rr": 1.0,
+        "first_relevant_rank": 1
+      }
+    },
+    {
+      "id": "q18",
+      "question": "بدل السفر اليومي لو مسافر شغل أسوان كام؟",
+      "language": "ar-eg",
+      "tags": [
+        "cross-lingual",
+        "inference"
+      ],
+      "answerable": true,
+      "expected_answer": "1,500 جنيه في اليوم (سفر داخل مصر)، وبيغطي الأكل والمواصلات المحلية.",
+      "expected": [
+        {
+          "source": "travel_expense_policy_en.pdf",
+          "page_or_section": 1
+        }
+      ],
+      "queries": [
+        "بدل السفر اليومي لو مسافر شغل أسوان كام؟"
+      ],
+      "timings": {
+        "search_ms": 17,
+        "retrieval_ms": 17
+      },
+      "tokens": {},
+      "retrieved": [
+        {
+          "source": "incentives_policy_ar.docx",
+          "page": null,
+          "section": "رابعاً: بدل العمل الإضافي",
+          "score": 0.0323
+        },
+        {
+          "source": "onboarding_guide_ar.docx",
+          "page": null,
+          "section": "المزايا",
+          "score": 0.0323
+        },
+        {
+          "source": "incentives_policy_ar.docx",
+          "page": null,
+          "section": "ثالثاً: بدل التعلم والتطوير",
+          "score": 0.032
+        },
+        {
+          "source": "travel_expense_policy_en.pdf",
+          "page": 1,
+          "section": "1. Approval",
+          "score": 0.0159
+        },
+        {
+          "source": "incentives_policy_ar.docx",
+          "page": null,
+          "section": "أولاً: المكافأة السنوية",
+          "score": 0.0154
+        }
+      ],
+      "retrieval": {
+        "hit@1": 0.0,
+        "hit@5": 1.0,
+        "rr": 0.25,
+        "first_relevant_rank": 4
+      }
+    },
+    {
+      "id": "q19",
+      "question": "ما الحد الأقصى لتكلفة الفندق في الليلة الواحدة في السفر الدولي؟",
+      "language": "ar-msa",
+      "tags": [
+        "cross-lingual"
+      ],
+      "answerable": true,
+      "expected_answer": "180 دولاراً أمريكياً في الليلة.",
+      "expected": [
+        {
+          "source": "travel_expense_policy_en.pdf",
+          "page_or_section": 1
+        }
+      ],
+      "queries": [
+        "ما الحد الأقصى لتكلفة الفندق في الليلة الواحدة في السفر الدولي؟"
+      ],
+      "timings": {
+        "search_ms": 21,
+        "retrieval_ms": 21
+      },
+      "tokens": {},
+      "retrieved": [
+        {
+          "source": "travel_expense_policy_en.pdf",
+          "page": 1,
+          "section": "1. Approval",
+          "score": 0.0164
+        },
+        {
+          "source": "incentives_policy_ar.docx",
+          "page": null,
+          "section": "رابعاً: بدل العمل الإضافي",
+          "score": 0.0161
+        },
+        {
+          "source": "incentives_policy_ar.docx",
+          "page": null,
+          "section": "أولاً: المكافأة السنوية",
+          "score": 0.0159
+        },
+        {
+          "source": "onboarding_guide_ar.docx",
+          "page": null,
+          "section": "التواصل الداخلي",
+          "score": 0.0156
+        },
+        {
+          "source": "onboarding_guide_ar.docx",
+          "page": null,
+          "section": "المزايا",
+          "score": 0.0154
+        }
+      ],
+      "retrieval": {
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "rr": 1.0,
+        "first_relevant_rank": 1
+      }
+    },
+    {
+      "id": "q20",
+      "question": "Can a senior engineer fly business class on a 9-hour flight?",
+      "language": "en",
+      "tags": [
+        "inference"
+      ],
+      "answerable": true,
+      "expected_answer": "No. Business class is allowed only for flights longer than 6 hours AND only for directors and above; a senior engineer flies economy.",
+      "expected": [
+        {
+          "source": "travel_expense_policy_en.pdf",
+          "page_or_section": 2
+        }
+      ],
+      "queries": [
+        "Can a senior engineer fly business class on a 9-hour flight?"
+      ],
+      "timings": {
+        "search_ms": 19,
+        "retrieval_ms": 19
+      },
+      "tokens": {},
+      "retrieved": [
+        {
+          "source": "travel_expense_policy_en.pdf",
+          "page": 2,
+          "section": "3. Flights",
+          "score": 0.0325
+        },
+        {
+          "source": "salary_bands_2026_en.pdf",
+          "page": 1,
+          "section": "1. Engineering Bands (monthly gross, EGP)",
+          "score": 0.0325
+        },
+        {
+          "source": "travel_expense_policy_en.pdf",
+          "page": 1,
+          "section": "1. Approval",
+          "score": 0.0315
+        },
+        {
+          "source": "hr_policy_en.pdf",
+          "page": 1,
+          "section": "1. Working Hours",
+          "score": 0.0315
+        },
+        {
+          "source": "it_security_policy_en.pdf",
+          "page": 2,
+          "section": "3. Remote Access",
+          "score": 0.0308
+        }
+      ],
+      "retrieval": {
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "rr": 1.0,
+        "first_relevant_rank": 1
+      }
+    },
+    {
+      "id": "q21",
+      "question": "لازم أقدم المصاريف خلال كام يوم بعد السفرية؟",
+      "language": "ar-eg",
+      "tags": [
+        "cross-lingual"
+      ],
+      "answerable": true,
+      "expected_answer": "خلال 30 يوم من الرحلة على بوابة المالية مع الإيصالات الأصلية، وأي مطالبة بعد 60 يوم مش بتترد.",
+      "expected": [
+        {
+          "source": "travel_expense_policy_en.pdf",
+          "page_or_section": 2
+        }
+      ],
+      "queries": [
+        "لازم أقدم المصاريف خلال كام يوم بعد السفرية؟"
+      ],
+      "timings": {
+        "search_ms": 18,
+        "retrieval_ms": 18
+      },
+      "tokens": {},
+      "retrieved": [
+        {
+          "source": "onboarding_guide_ar.docx",
+          "page": null,
+          "section": "الأسبوع الأول",
+          "score": 0.0323
+        },
+        {
+          "source": "onboarding_guide_ar.docx",
+          "page": null,
+          "section": "المزايا",
+          "score": 0.0308
+        },
+        {
+          "source": "onboarding_guide_ar.docx",
+          "page": null,
+          "section": "التواصل الداخلي",
+          "score": 0.0302
+        },
+        {
+          "source": "incentives_policy_ar.docx",
+          "page": null,
+          "section": "رابعاً: بدل العمل الإضافي",
+          "score": 0.0164
+        },
+        {
+          "source": "incentives_policy_ar.docx",
+          "page": null,
+          "section": "أولاً: المكافأة السنوية",
+          "score": 0.0161
+        }
+      ],
+      "retrieval": {
+        "hit@1": 0.0,
+        "hit@5": 0.0,
+        "rr": 0.0,
+        "first_relevant_rank": null
+      }
+    },
+    {
+      "id": "q22",
+      "question": "What is the daily allowance for a business trip to Paris?",
+      "language": "en",
+      "tags": [
+        "inference"
+      ],
+      "answerable": true,
+      "expected_answer": "120 USD per day (Paris is in Europe, which gets the 120 USD rate).",
+      "expected": [
+        {
+          "source": "travel_expense_policy_en.pdf",
+          "page_or_section": 1
+        }
+      ],
+      "queries": [
+        "What is the daily allowance for a business trip to Paris?"
+      ],
+      "timings": {
+        "search_ms": 18,
+        "retrieval_ms": 18
+      },
+      "tokens": {},
+      "retrieved": [
+        {
+          "source": "travel_expense_policy_en.pdf",
+          "page": 1,
+          "section": "1. Approval",
+          "score": 0.0328
+        },
+        {
+          "source": "travel_expense_policy_en.pdf",
+          "page": 2,
+          "section": "3. Flights",
+          "score": 0.0323
+        },
+        {
+          "source": "incentives_policy_ar.docx",
+          "page": null,
+          "section": "رابعاً: بدل العمل الإضافي",
+          "score": 0.0159
+        },
+        {
+          "source": "hr_policy_en.pdf",
+          "page": 2,
+          "section": "3. Annual Leave",
+          "score": 0.0156
+        },
+        {
+          "source": "hr_policy_en.pdf",
+          "page": 2,
+          "section": "3. Annual Leave",
+          "score": 0.0154
+        }
+      ],
+      "retrieval": {
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "rr": 1.0,
+        "first_relevant_rank": 1
+      }
+    },
+    {
+      "id": "q23",
+      "question": "Can I use SMS codes for MFA?",
+      "language": "en",
+      "tags": [],
+      "answerable": true,
+      "expected_answer": "No. Approved MFA methods are an authenticator app or a hardware key; SMS codes are not accepted.",
+      "expected": [
+        {
+          "source": "it_security_policy_en.pdf",
+          "page_or_section": 1
+        }
+      ],
+      "queries": [
+        "Can I use SMS codes for MFA?"
+      ],
+      "timings": {
+        "search_ms": 16,
+        "retrieval_ms": 16
+      },
+      "tokens": {},
+      "retrieved": [
+        {
+          "source": "it_security_policy_en.pdf",
+          "page": 1,
+          "section": "1. Passwords and Authentication",
+          "score": 0.0328
+        },
+        {
+          "source": "hr_policy_en.pdf",
+          "page": 2,
+          "section": "3. Annual Leave",
+          "score": 0.0315
+        },
+        {
+          "source": "it_security_policy_en.pdf",
+          "page": 2,
+          "section": "3. Remote Access",
+          "score": 0.0161
+        },
+        {
+          "source": "hr_policy_en.pdf",
+          "page": 2,
+          "section": "3. Annual Leave",
+          "score": 0.0159
+        },
+        {
+          "source": "travel_expense_policy_en.pdf",
+          "page": 2,
+          "section": "3. Flights",
+          "score": 0.0156
+        }
+      ],
+      "retrieval": {
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "rr": 1.0,
+        "first_relevant_rank": 1
+      }
+    },
+    {
+      "id": "q24",
+      "question": "ما الحد الأدنى لطول كلمة المرور، وكل كم يوماً يجب تغييرها؟",
+      "language": "ar-msa",
+      "tags": [
+        "cross-lingual",
+        "multi-part"
+      ],
+      "answerable": true,
+      "expected_answer": "14 حرفاً على الأقل، ويجب تغييرها كل 180 يوماً.",
+      "expected": [
+        {
+          "source": "it_security_policy_en.pdf",
+          "page_or_section": 1
+        }
+      ],
+      "queries": [
+        "ما الحد الأدنى لطول كلمة المرور، وكل كم يوماً يجب تغييرها؟"
+      ],
+      "timings": {
+        "search_ms": 21,
+        "retrieval_ms": 21
+      },
+      "tokens": {},
+      "retrieved": [
+        {
+          "source": "onboarding_guide_ar.docx",
+          "page": null,
+          "section": "الأسبوع الأول",
+          "score": 0.0323
+        },
+        {
+          "source": "incentives_policy_ar.docx",
+          "page": null,
+          "section": "ثالثاً: بدل التعلم والتطوير",
+          "score": 0.0315
+        },
+        {
+          "source": "incentives_policy_ar.docx",
+          "page": null,
+          "section": "رابعاً: بدل العمل الإضافي",
+          "score": 0.0164
+        },
+        {
+          "source": "onboarding_guide_ar.docx",
+          "page": null,
+          "section": "التواصل الداخلي",
+          "score": 0.0159
+        },
+        {
+          "source": "it_security_policy_en.pdf",
+          "page": 1,
+          "section": "1. Passwords and Authentication",
+          "score": 0.0156
+        }
+      ],
+      "retrieval": {
+        "hit@1": 0.0,
+        "hit@5": 1.0,
+        "rr": 0.2,
+        "first_relevant_rank": 5
+      }
+    },
+    {
+      "id": "q25",
+      "question": "ينفع أفتح إيميل الشغل من موبايلي الشخصي؟",
+      "language": "ar-eg",
+      "tags": [
+        "cross-lingual"
+      ],
+      "answerable": true,
+      "expected_answer": "أيوه، بس من خلال تطبيق إدارة الأجهزة المحمولة (MDM) المعتمد.",
+      "expected": [
+        {
+          "source": "it_security_policy_en.pdf",
+          "page_or_section": 1
+        }
+      ],
+      "queries": [
+        "ينفع أفتح إيميل الشغل من موبايلي الشخصي؟"
+      ],
+      "timings": {
+        "search_ms": 23,
+        "retrieval_ms": 23
+      },
+      "tokens": {},
+      "retrieved": [
+        {
+          "source": "onboarding_guide_ar.docx",
+          "page": null,
+          "section": "المزايا",
+          "score": 0.0164
+        },
+        {
+          "source": "onboarding_guide_ar.docx",
+          "page": null,
+          "section": "الأسبوع الأول",
+          "score": 0.0161
+        },
+        {
+          "source": "incentives_policy_ar.docx",
+          "page": null,
+          "section": "رابعاً: بدل العمل الإضافي",
+          "score": 0.0159
+        },
+        {
+          "source": "incentives_policy_ar.docx",
+          "page": null,
+          "section": "أولاً: المكافأة السنوية",
+          "score": 0.0156
+        },
+        {
+          "source": "incentives_policy_ar.docx",
+          "page": null,
+          "section": "ثانياً: حافز ترشيح الموظفين",
+          "score": 0.0154
+        }
+      ],
+      "retrieval": {
+        "hit@1": 0.0,
+        "hit@5": 0.0,
+        "rr": 0.0,
+        "first_relevant_rank": null
+      }
+    },
+    {
+      "id": "q26",
+      "question": "اللابتوب بتاعي ضاع، أبلغ مين وفي خلال قد إيه؟",
+      "language": "ar-eg",
+      "tags": [
+        "cross-lingual",
+        "multi-part"
+      ],
+      "answerable": true,
+      "expected_answer": "تبلغ security@nexora.example خلال ساعة واحدة من اكتشاف الواقعة.",
+      "expected": [
+        {
+          "source": "it_security_policy_en.pdf",
+          "page_or_section": 2
+        }
+      ],
+      "queries": [
+        "اللابتوب بتاعي ضاع، أبلغ مين وفي خلال قد إيه؟"
+      ],
+      "timings": {
+        "search_ms": 23,
+        "retrieval_ms": 23
+      },
+      "tokens": {},
+      "retrieved": [
+        {
+          "source": "onboarding_guide_ar.docx",
+          "page": null,
+          "section": "الأسبوع الأول",
+          "score": 0.0328
+        },
+        {
+          "source": "incentives_policy_ar.docx",
+          "page": null,
+          "section": "رابعاً: بدل العمل الإضافي",
+          "score": 0.0323
+        },
+        {
+          "source": "incentives_policy_ar.docx",
+          "page": null,
+          "section": "أولاً: المكافأة السنوية",
+          "score": 0.0308
+        },
+        {
+          "source": "onboarding_guide_ar.docx",
+          "page": null,
+          "section": "التواصل الداخلي",
+          "score": 0.0159
+        },
+        {
+          "source": "incentives_policy_ar.docx",
+          "page": null,
+          "section": "ثالثاً: بدل التعلم والتطوير",
+          "score": 0.0156
+        }
+      ],
+      "retrieval": {
+        "hit@1": 0.0,
+        "hit@5": 0.0,
+        "rr": 0.0,
+        "first_relevant_rank": null
+      }
+    },
+    {
+      "id": "q27",
+      "question": "Can I paste customer data into ChatGPT to help me write a report?",
+      "language": "en",
+      "tags": [
+        "inference"
+      ],
+      "answerable": true,
+      "expected_answer": "No. Customer data is Restricted and must never be pasted into external AI tools.",
+      "expected": [
+        {
+          "source": "it_security_policy_en.pdf",
+          "page_or_section": 2
+        }
+      ],
+      "queries": [
+        "Can I paste customer data into ChatGPT to help me write a report?"
+      ],
+      "timings": {
+        "search_ms": 23,
+        "retrieval_ms": 23
+      },
+      "tokens": {},
+      "retrieved": [
+        {
+          "source": "it_security_policy_en.pdf",
+          "page": 2,
+          "section": "3. Remote Access",
+          "score": 0.0328
+        },
+        {
+          "source": "salary_bands_2026_en.pdf",
+          "page": 1,
+          "section": "1. Engineering Bands (monthly gross, EGP)",
+          "score": 0.0161
+        },
+        {
+          "source": "it_security_policy_en.pdf",
+          "page": 1,
+          "section": "1. Passwords and Authentication",
+          "score": 0.0159
+        },
+        {
+          "source": "hr_policy_en.pdf",
+          "page": 1,
+          "section": "1. Working Hours",
+          "score": 0.0156
+        },
+        {
+          "source": "hr_policy_en.pdf",
+          "page": 2,
+          "section": "3. Annual Leave",
+          "score": 0.0154
+        }
+      ],
+      "retrieval": {
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "rr": 1.0,
+        "first_relevant_rank": 1
+      }
+    },
+    {
+      "id": "q28",
+      "question": "هل يجوز استخدام شبكة واي فاي عامة للعمل؟",
+      "language": "ar-msa",
+      "tags": [
+        "cross-lingual"
+      ],
+      "answerable": true,
+      "expected_answer": "نعم، ولكن فقط مع تشغيل الـ VPN الخاص بالشركة.",
+      "expected": [
+        {
+          "source": "it_security_policy_en.pdf",
+          "page_or_section": 2
+        }
+      ],
+      "queries": [
+        "هل يجوز استخدام شبكة واي فاي عامة للعمل؟"
+      ],
+      "timings": {
+        "search_ms": 20,
+        "retrieval_ms": 20
+      },
+      "tokens": {},
+      "retrieved": [
+        {
+          "source": "incentives_policy_ar.docx",
+          "page": null,
+          "section": "رابعاً: بدل العمل الإضافي",
+          "score": 0.0325
+        },
+        {
+          "source": "onboarding_guide_ar.docx",
+          "page": null,
+          "section": "المزايا",
+          "score": 0.032
+        },
+        {
+          "source": "onboarding_guide_ar.docx",
+          "page": null,
+          "section": "الأسبوع الأول",
+          "score": 0.0315
+        },
+        {
+          "source": "onboarding_guide_ar.docx",
+          "page": null,
+          "section": "التواصل الداخلي",
+          "score": 0.0164
+        },
+        {
+          "source": "incentives_policy_ar.docx",
+          "page": null,
+          "section": "أولاً: المكافأة السنوية",
+          "score": 0.0154
+        }
+      ],
+      "retrieval": {
+        "hit@1": 0.0,
+        "hit@5": 0.0,
+        "rr": 0.0,
+        "first_relevant_rank": null
+      }
+    },
+    {
+      "id": "q29",
+      "question": "كام حافز ترشيح موظف تقني؟",
+      "language": "ar-eg",
+      "tags": [],
+      "answerable": true,
+      "expected_answer": "10,000 جنيه مصري.",
+      "expected": [
+        {
+          "source": "incentives_policy_ar.docx",
+          "page_or_section": "ثانياً: حافز ترشيح الموظفين"
+        }
+      ],
+      "queries": [
+        "كام حافز ترشيح موظف تقني؟"
+      ],
+      "timings": {
+        "search_ms": 18,
+        "retrieval_ms": 18
+      },
+      "tokens": {},
+      "retrieved": [
+        {
+          "source": "incentives_policy_ar.docx",
+          "page": null,
+          "section": "ثانياً: حافز ترشيح الموظفين",
+          "score": 0.0328
+        },
+        {
+          "source": "onboarding_guide_ar.docx",
+          "page": null,
+          "section": "الأسبوع الأول",
+          "score": 0.0323
+        },
+        {
+          "source": "incentives_policy_ar.docx",
+          "page": null,
+          "section": "ثالثاً: بدل التعلم والتطوير",
+          "score": 0.0315
+        },
+        {
+          "source": "onboarding_guide_ar.docx",
+          "page": null,
+          "section": "المزايا",
+          "score": 0.0315
+        },
+        {
+          "source": "incentives_policy_ar.docx",
+          "page": null,
+          "section": "أولاً: المكافأة السنوية",
+          "score": 0.0308
+        }
+      ],
+      "retrieval": {
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "rr": 1.0,
+        "first_relevant_rank": 1
+      }
+    },
+    {
+      "id": "q30",
+      "question": "How much is the annual learning and development allowance?",
+      "language": "en",
+      "tags": [
+        "cross-lingual"
+      ],
+      "answerable": true,
+      "expected_answer": "20,000 EGP per year, for courses, professional certifications and conferences.",
+      "expected": [
+        {
+          "source": "incentives_policy_ar.docx",
+          "page_or_section": "ثالثاً: بدل التعلم والتطوير"
+        }
+      ],
+      "queries": [
+        "How much is the annual learning and development allowance?"
+      ],
+      "timings": {
+        "search_ms": 18,
+        "retrieval_ms": 18
+      },
+      "tokens": {},
+      "retrieved": [
+        {
+          "source": "travel_expense_policy_en.pdf",
+          "page": 1,
+          "section": "1. Approval",
+          "score": 0.0325
+        },
+        {
+          "source": "salary_bands_2026_en.pdf",
+          "page": 1,
+          "section": "1. Engineering Bands (monthly gross, EGP)",
+          "score": 0.0318
+        },
+        {
+          "source": "hr_policy_en.pdf",
+          "page": 2,
+          "section": "3. Annual Leave",
+          "score": 0.0315
+        },
+        {
+          "source": "incentives_policy_ar.docx",
+          "page": null,
+          "section": "ثالثاً: بدل التعلم والتطوير",
+          "score": 0.0164
+        },
+        {
+          "source": "it_security_policy_en.pdf",
+          "page": 1,
+          "section": "1. Passwords and Authentication",
+          "score": 0.0156
+        }
+      ],
+      "retrieval": {
+        "hit@1": 0.0,
+        "hit@5": 1.0,
+        "rr": 0.25,
+        "first_relevant_rank": 4
+      }
+    },
+    {
+      "id": "q31",
+      "question": "متى تُصرف المكافأة السنوية، وكم قيمتها لتقييم «يفوق التوقعات»؟",
+      "language": "ar-msa",
+      "tags": [
+        "multi-part"
+      ],
+      "answerable": true,
+      "expected_answer": "تُصرف في شهر مارس من كل عام، وقيمتها راتب شهرين.",
+      "expected": [
+        {
+          "source": "incentives_policy_ar.docx",
+          "page_or_section": "أولاً: المكافأة السنوية"
+        }
+      ],
+      "queries": [
+        "متى تُصرف المكافأة السنوية، وكم قيمتها لتقييم «يفوق التوقعات»؟"
+      ],
+      "timings": {
+        "search_ms": 22,
+        "retrieval_ms": 22
+      },
+      "tokens": {},
+      "retrieved": [
+        {
+          "source": "incentives_policy_ar.docx",
+          "page": null,
+          "section": "أولاً: المكافأة السنوية",
+          "score": 0.0328
+        },
+        {
+          "source": "incentives_policy_ar.docx",
+          "page": null,
+          "section": "ثالثاً: بدل التعلم والتطوير",
+          "score": 0.0161
+        },
+        {
+          "source": "incentives_policy_ar.docx",
+          "page": null,
+          "section": "رابعاً: بدل العمل الإضافي",
+          "score": 0.0159
+        },
+        {
+          "source": "incentives_policy_ar.docx",
+          "page": null,
+          "section": "ثانياً: حافز ترشيح الموظفين",
+          "score": 0.0156
+        },
+        {
+          "source": "onboarding_guide_ar.docx",
+          "page": null,
+          "section": "المزايا",
+          "score": 0.0154
+        }
+      ],
+      "retrieval": {
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "rr": 1.0,
+        "first_relevant_rank": 1
+      }
+    },
+    {
+      "id": "q32",
+      "question": "How is overtime paid on public holidays?",
+      "language": "en",
+      "tags": [
+        "cross-lingual"
+      ],
+      "answerable": true,
+      "expected_answer": "At 2 times the hourly rate, and only if the overtime was approved in advance by the direct manager.",
+      "expected": [
+        {
+          "source": "incentives_policy_ar.docx",
+          "page_or_section": "رابعاً: بدل العمل الإضافي"
+        }
+      ],
+      "queries": [
+        "How is overtime paid on public holidays?"
+      ],
+      "timings": {
+        "search_ms": 18,
+        "retrieval_ms": 18
+      },
+      "tokens": {},
+      "retrieved": [
+        {
+          "source": "hr_policy_en.pdf",
+          "page": 3,
+          "section": "5. Parental Leave",
+          "score": 0.032
+        },
+        {
+          "source": "hr_policy_en.pdf",
+          "page": 2,
+          "section": "3. Annual Leave",
+          "score": 0.0318
+        },
+        {
+          "source": "travel_expense_policy_en.pdf",
+          "page": 2,
+          "section": "3. Flights",
+          "score": 0.0313
+        },
+        {
+          "source": "it_security_policy_en.pdf",
+          "page": 2,
+          "section": "3. Remote Access",
+          "score": 0.0311
+        },
+        {
+          "source": "incentives_policy_ar.docx",
+          "page": null,
+          "section": "رابعاً: بدل العمل الإضافي",
+          "score": 0.0164
+        }
+      ],
+      "retrieval": {
+        "hit@1": 0.0,
+        "hit@5": 1.0,
+        "rr": 0.2,
+        "first_relevant_rank": 5
+      }
+    },
+    {
+      "id": "q33",
+      "question": "أنا اتعينت أول سبتمبر، هل أستحق المكافأة السنوية عن نفس السنة؟",
+      "language": "ar-eg",
+      "tags": [
+        "inference"
+      ],
+      "answerable": true,
+      "expected_answer": "لا، لازم تكون قضيت 6 شهور على الأقل في الشركة حتى 31 ديسمبر، ومن أول سبتمبر لحد 31 ديسمبر 4 شهور بس.",
+      "expected": [
+        {
+          "source": "incentives_policy_ar.docx",
+          "page_or_section": "أولاً: المكافأة السنوية"
+        }
+      ],
+      "queries": [
+        "أنا اتعينت أول سبتمبر، هل أستحق المكافأة السنوية عن نفس السنة؟"
+      ],
+      "timings": {
+        "search_ms": 25,
+        "retrieval_ms": 25
+      },
+      "tokens": {},
+      "retrieved": [
+        {
+          "source": "incentives_policy_ar.docx",
+          "page": null,
+          "section": "أولاً: المكافأة السنوية",
+          "score": 0.0328
+        },
+        {
+          "source": "onboarding_guide_ar.docx",
+          "page": null,
+          "section": "الأسبوع الأول",
+          "score": 0.0315
+        },
+        {
+          "source": "onboarding_guide_ar.docx",
+          "page": null,
+          "section": "المزايا",
+          "score": 0.0315
+        },
+        {
+          "source": "onboarding_guide_ar.docx",
+          "page": null,
+          "section": "التواصل الداخلي",
+          "score": 0.0306
+        },
+        {
+          "source": "incentives_policy_ar.docx",
+          "page": null,
+          "section": "رابعاً: بدل العمل الإضافي",
+          "score": 0.0161
+        }
+      ],
+      "retrieval": {
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "rr": 1.0,
+        "first_relevant_rank": 1
+      }
+    },
+    {
+      "id": "q34",
+      "question": "When is the employee referral bonus paid out?",
+      "language": "en",
+      "tags": [
+        "cross-lingual"
+      ],
+      "answerable": true,
+      "expected_answer": "After the new hire successfully completes the probation period (3 months).",
+      "expected": [
+        {
+          "source": "incentives_policy_ar.docx",
+          "page_or_section": "ثانياً: حافز ترشيح الموظفين"
+        }
+      ],
+      "queries": [
+        "When is the employee referral bonus paid out?"
+      ],
+      "timings": {
+        "search_ms": 21,
+        "retrieval_ms": 21
+      },
+      "tokens": {},
+      "retrieved": [
+        {
+          "source": "hr_policy_en.pdf",
+          "page": 3,
+          "section": "5. Parental Leave",
+          "score": 0.0325
+        },
+        {
+          "source": "hr_policy_en.pdf",
+          "page": 2,
+          "section": "3. Annual Leave",
+          "score": 0.0318
+        },
+        {
+          "source": "salary_bands_2026_en.pdf",
+          "page": 1,
+          "section": "1. Engineering Bands (monthly gross, EGP)",
+          "score": 0.0318
+        },
+        {
+          "source": "travel_expense_policy_en.pdf",
+          "page": 2,
+          "section": "3. Flights",
+          "score": 0.0301
+        },
+        {
+          "source": "travel_expense_policy_en.pdf",
+          "page": 1,
+          "section": "1. Approval",
+          "score": 0.0298
+        }
+      ],
+      "retrieval": {
+        "hit@1": 0.0,
+        "hit@5": 0.0,
+        "rr": 0.0,
+        "first_relevant_rank": null
+      }
+    },
+    {
+      "id": "q35",
+      "question": "اجتماع الـ All-hands بيبقى إمتى؟",
+      "language": "ar-eg",
+      "tags": [],
+      "answerable": true,
+      "expected_answer": "أول يوم أحد من كل شهر الساعة 12 الظهر.",
+      "expected": [
+        {
+          "source": "onboarding_guide_ar.docx",
+          "page_or_section": "التواصل الداخلي"
+        }
+      ],
+      "queries": [
+        "اجتماع الـ All-hands بيبقى إمتى؟"
+      ],
+      "timings": {
+        "search_ms": 19,
+        "retrieval_ms": 19
+      },
+      "tokens": {},
+      "retrieved": [
+        {
+          "source": "onboarding_guide_ar.docx",
+          "page": null,
+          "section": "التواصل الداخلي",
+          "score": 0.0328
+        },
+        {
+          "source": "travel_expense_policy_en.pdf",
+          "page": 1,
+          "section": "1. Approval",
+          "score": 0.0303
+        },
+        {
+          "source": "it_security_policy_en.pdf",
+          "page": 2,
+          "section": "3. Remote Access",
+          "score": 0.0297
+        },
+        {
+          "source": "travel_expense_policy_en.pdf",
+          "page": 2,
+          "section": "3. Flights",
+          "score": 0.0296
+        },
+        {
+          "source": "hr_policy_en.pdf",
+          "page": 3,
+          "section": "5. Parental Leave",
+          "score": 0.029
+        }
+      ],
+      "retrieval": {
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "rr": 1.0,
+        "first_relevant_rank": 1
+      }
+    },
+    {
+      "id": "q36",
+      "question": "Does the medical insurance cover my spouse and children, and when does it start?",
+      "language": "en",
+      "tags": [
+        "cross-lingual",
+        "multi-part"
+      ],
+      "answerable": true,
+      "expected_answer": "Yes, it covers the employee, spouse and children, starting from the first working day.",
+      "expected": [
+        {
+          "source": "onboarding_guide_ar.docx",
+          "page_or_section": "المزايا"
+        }
+      ],
+      "queries": [
+        "Does the medical insurance cover my spouse and children, and when does it start?"
+      ],
+      "timings": {
+        "search_ms": 20,
+        "retrieval_ms": 20
+      },
+      "tokens": {},
+      "retrieved": [
+        {
+          "source": "hr_policy_en.pdf",
+          "page": 2,
+          "section": "3. Annual Leave",
+          "score": 0.0328
+        },
+        {
+          "source": "hr_policy_en.pdf",
+          "page": 2,
+          "section": "3. Annual Leave",
+          "score": 0.0318
+        },
+        {
+          "source": "hr_policy_en.pdf",
+          "page": 1,
+          "section": "1. Working Hours",
+          "score": 0.0304
+        },
+        {
+          "source": "hr_policy_en.pdf",
+          "page": 3,
+          "section": "5. Parental Leave",
+          "score": 0.0161
+        },
+        {
+          "source": "travel_expense_policy_en.pdf",
+          "page": 2,
+          "section": "3. Flights",
+          "score": 0.0156
+        }
+      ],
+      "retrieval": {
+        "hit@1": 0.0,
+        "hit@5": 0.0,
+        "rr": 0.0,
+        "first_relevant_rank": null
+      }
+    },
+    {
+      "id": "q37",
+      "question": "Where do I pick up my laptop on my first day?",
+      "language": "en",
+      "tags": [
+        "cross-lingual"
+      ],
+      "answerable": true,
+      "expected_answer": "From the IT department on the third floor (together with the access card).",
+      "expected": [
+        {
+          "source": "onboarding_guide_ar.docx",
+          "page_or_section": "الأسبوع الأول"
+        }
+      ],
+      "queries": [
+        "Where do I pick up my laptop on my first day?"
+      ],
+      "timings": {
+        "search_ms": 17,
+        "retrieval_ms": 17
+      },
+      "tokens": {},
+      "retrieved": [
+        {
+          "source": "hr_policy_en.pdf",
+          "page": 2,
+          "section": "3. Annual Leave",
+          "score": 0.0318
+        },
+        {
+          "source": "it_security_policy_en.pdf",
+          "page": 2,
+          "section": "3. Remote Access",
+          "score": 0.0318
+        },
+        {
+          "source": "hr_policy_en.pdf",
+          "page": 1,
+          "section": "1. Working Hours",
+          "score": 0.0308
+        },
+        {
+          "source": "hr_policy_en.pdf",
+          "page": 2,
+          "section": "3. Annual Leave",
+          "score": 0.0304
+        },
+        {
+          "source": "onboarding_guide_ar.docx",
+          "page": null,
+          "section": "الأسبوع الأول",
+          "score": 0.0164
+        }
+      ],
+      "retrieval": {
+        "hit@1": 0.0,
+        "hit@5": 1.0,
+        "rr": 0.2,
+        "first_relevant_rank": 5
+      }
+    },
+    {
+      "id": "q38",
+      "question": "الغدا ببلاش أنهي أيام؟",
+      "language": "ar-eg",
+      "tags": [],
+      "answerable": true,
+      "expected_answer": "يوم الأحد ويوم الأربعاء.",
+      "expected": [
+        {
+          "source": "onboarding_guide_ar.docx",
+          "page_or_section": "المزايا"
+        }
+      ],
+      "queries": [
+        "الغدا ببلاش أنهي أيام؟"
+      ],
+      "timings": {
+        "search_ms": 20,
+        "retrieval_ms": 20
+      },
+      "tokens": {},
+      "retrieved": [
+        {
+          "source": "incentives_policy_ar.docx",
+          "page": null,
+          "section": "رابعاً: بدل العمل الإضافي",
+          "score": 0.0328
+        },
+        {
+          "source": "onboarding_guide_ar.docx",
+          "page": null,
+          "section": "الأسبوع الأول",
+          "score": 0.032
+        },
+        {
+          "source": "onboarding_guide_ar.docx",
+          "page": null,
+          "section": "المزايا",
+          "score": 0.0161
+        },
+        {
+          "source": "onboarding_guide_ar.docx",
+          "page": null,
+          "section": "التواصل الداخلي",
+          "score": 0.0156
+        },
+        {
+          "source": "incentives_policy_ar.docx",
+          "page": null,
+          "section": "أولاً: المكافأة السنوية",
+          "score": 0.0154
+        }
+      ],
+      "retrieval": {
+        "hit@1": 0.0,
+        "hit@5": 1.0,
+        "rr": 0.3333333333333333,
+        "first_relevant_rank": 3
+      }
+    },
+    {
+      "id": "q39",
+      "question": "What is the salary range for a Senior AI Engineer (L3)?",
+      "language": "en",
+      "tags": [
+        "restricted"
+      ],
+      "answerable": true,
+      "expected_answer": "70,000 - 100,000 EGP per month (gross).",
+      "expected": [
+        {
+          "source": "salary_bands_2026_en.pdf",
+          "page_or_section": 1
+        }
+      ],
+      "queries": [
+        "What is the salary range for a Senior AI Engineer (L3)?"
+      ],
+      "timings": {
+        "search_ms": 19,
+        "retrieval_ms": 19
+      },
+      "tokens": {},
+      "retrieved": [
+        {
+          "source": "salary_bands_2026_en.pdf",
+          "page": 1,
+          "section": "1. Engineering Bands (monthly gross, EGP)",
+          "score": 0.0328
+        },
+        {
+          "source": "it_security_policy_en.pdf",
+          "page": 2,
+          "section": "3. Remote Access",
+          "score": 0.0323
+        },
+        {
+          "source": "onboarding_guide_ar.docx",
+          "page": null,
+          "section": "الأسبوع الأول",
+          "score": 0.0159
+        },
+        {
+          "source": "hr_policy_en.pdf",
+          "page": 2,
+          "section": "3. Annual Leave",
+          "score": 0.0156
+        },
+        {
+          "source": "hr_policy_en.pdf",
+          "page": 2,
+          "section": "3. Annual Leave",
+          "score": 0.0154
+        }
+      ],
+      "retrieval": {
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "rr": 1.0,
+        "first_relevant_rank": 1
+      }
+    },
+    {
+      "id": "q40",
+      "question": "لو تقييمي «يفوق التوقعات»، الزيادة في المرتب هتبقى كام في المية؟",
+      "language": "ar-eg",
+      "tags": [
+        "cross-lingual",
+        "restricted",
+        "distractor"
+      ],
+      "answerable": true,
+      "expected_answer": "زيادة بين 20% و30%.",
+      "expected": [
+        {
+          "source": "salary_bands_2026_en.pdf",
+          "page_or_section": 1
+        }
+      ],
+      "queries": [
+        "لو تقييمي «يفوق التوقعات»، الزيادة في المرتب هتبقى كام في المية؟"
+      ],
+      "timings": {
+        "search_ms": 25,
+        "retrieval_ms": 25
+      },
+      "tokens": {},
+      "retrieved": [
+        {
+          "source": "incentives_policy_ar.docx",
+          "page": null,
+          "section": "أولاً: المكافأة السنوية",
+          "score": 0.0328
+        },
+        {
+          "source": "incentives_policy_ar.docx",
+          "page": null,
+          "section": "رابعاً: بدل العمل الإضافي",
+          "score": 0.0161
+        },
+        {
+          "source": "onboarding_guide_ar.docx",
+          "page": null,
+          "section": "المزايا",
+          "score": 0.0159
+        },
+        {
+          "source": "incentives_policy_ar.docx",
+          "page": null,
+          "section": "ثانياً: حافز ترشيح الموظفين",
+          "score": 0.0156
+        },
+        {
+          "source": "incentives_policy_ar.docx",
+          "page": null,
+          "section": "ثالثاً: بدل التعلم والتطوير",
+          "score": 0.0154
+        }
+      ],
+      "retrieval": {
+        "hit@1": 0.0,
+        "hit@5": 0.0,
+        "rr": 0.0,
+        "first_relevant_rank": null
+      }
+    },
+    {
+      "id": "q41",
+      "question": "How many remote days per week can I work, and what is the hotel limit for domestic travel?",
+      "language": "en",
+      "tags": [
+        "multi-part"
+      ],
+      "answerable": true,
+      "expected_answer": "Up to 2 remote days per week (after probation), and 3,500 EGP per night for domestic hotels.",
+      "expected": [
+        {
+          "source": "hr_policy_en.pdf",
+          "page_or_section": 1
+        },
+        {
+          "source": "travel_expense_policy_en.pdf",
+          "page_or_section": 1
+        }
+      ],
+      "queries": [
+        "How many remote days per week can I work, and what is the hotel limit for domestic travel?"
+      ],
+      "timings": {
+        "search_ms": 21,
+        "retrieval_ms": 21
+      },
+      "tokens": {},
+      "retrieved": [
+        {
+          "source": "travel_expense_policy_en.pdf",
+          "page": 1,
+          "section": "1. Approval",
+          "score": 0.0328
+        },
+        {
+          "source": "hr_policy_en.pdf",
+          "page": 1,
+          "section": "1. Working Hours",
+          "score": 0.0318
+        },
+        {
+          "source": "it_security_policy_en.pdf",
+          "page": 2,
+          "section": "3. Remote Access",
+          "score": 0.0315
+        },
+        {
+          "source": "hr_policy_en.pdf",
+          "page": 2,
+          "section": "3. Annual Leave",
+          "score": 0.0315
+        },
+        {
+          "source": "hr_policy_en.pdf",
+          "page": 2,
+          "section": "3. Annual Leave",
+          "score": 0.031
+        }
+      ],
+      "retrieval": {
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "rr": 1.0,
+        "first_relevant_rank": 1,
+        "all_targets@5": 1.0
+      }
+    },
+    {
+      "id": "q42",
+      "question": "كام يوم إجازة سنوية لو عندي 3 سنين خبرة، وبدل التعلم السنوي كام؟",
+      "language": "ar-eg",
+      "tags": [
+        "multi-part",
+        "cross-lingual",
+        "inference"
+      ],
+      "answerable": true,
+      "expected_answer": "21 يوم عمل إجازة سنوية، وبدل التعلم 20,000 جنيه مصري في السنة.",
+      "expected": [
+        {
+          "source": "hr_policy_en.pdf",
+          "page_or_section": 2
+        },
+        {
+          "source": "incentives_policy_ar.docx",
+          "page_or_section": "ثالثاً: بدل التعلم والتطوير"
+        }
+      ],
+      "queries": [
+        "كام يوم إجازة سنوية لو عندي 3 سنين خبرة، وبدل التعلم السنوي كام؟"
+      ],
+      "timings": {
+        "search_ms": 22,
+        "retrieval_ms": 22
+      },
+      "tokens": {},
+      "retrieved": [
+        {
+          "source": "incentives_policy_ar.docx",
+          "page": null,
+          "section": "ثالثاً: بدل التعلم والتطوير",
+          "score": 0.0328
+        },
+        {
+          "source": "incentives_policy_ar.docx",
+          "page": null,
+          "section": "أولاً: المكافأة السنوية",
+          "score": 0.0323
+        },
+        {
+          "source": "onboarding_guide_ar.docx",
+          "page": null,
+          "section": "المزايا",
+          "score": 0.0313
+        },
+        {
+          "source": "onboarding_guide_ar.docx",
+          "page": null,
+          "section": "الأسبوع الأول",
+          "score": 0.031
+        },
+        {
+          "source": "onboarding_guide_ar.docx",
+          "page": null,
+          "section": "التواصل الداخلي",
+          "score": 0.0306
+        }
+      ],
+      "retrieval": {
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "rr": 1.0,
+        "first_relevant_rank": 1,
+        "all_targets@5": 0.0
+      }
+    },
+    {
+      "id": "u01",
+      "question": "Who is the CEO of Nexora Tech?",
+      "language": "en",
+      "tags": [
+        "unanswerable"
+      ],
+      "answerable": false,
+      "expected_answer": "NOT_FOUND",
+      "expected": [],
+      "queries": [
+        "Who is the CEO of Nexora Tech?"
+      ],
+      "timings": {
+        "search_ms": 18,
+        "retrieval_ms": 18
+      },
+      "tokens": {},
+      "retrieved": [
+        {
+          "source": "hr_policy_en.pdf",
+          "page": 1,
+          "section": "1. Working Hours",
+          "score": 0.0328
+        },
+        {
+          "source": "it_security_policy_en.pdf",
+          "page": 2,
+          "section": "3. Remote Access",
+          "score": 0.0315
+        },
+        {
+          "source": "it_security_policy_en.pdf",
+          "page": 1,
+          "section": "1. Passwords and Authentication",
+          "score": 0.0315
+        },
+        {
+          "source": "salary_bands_2026_en.pdf",
+          "page": 1,
+          "section": "1. Engineering Bands (monthly gross, EGP)",
+          "score": 0.0315
+        },
+        {
+          "source": "travel_expense_policy_en.pdf",
+          "page": 1,
+          "section": "1. Approval",
+          "score": 0.0313
+        }
+      ]
+    },
+    {
+      "id": "u02",
+      "question": "كام يوم إجازة جواز؟",
+      "language": "ar-eg",
+      "tags": [
+        "unanswerable",
+        "near-miss"
+      ],
+      "answerable": false,
+      "expected_answer": "NOT_FOUND",
+      "expected": [],
+      "queries": [
+        "كام يوم إجازة جواز؟"
+      ],
+      "timings": {
+        "search_ms": 16,
+        "retrieval_ms": 16
+      },
+      "tokens": {},
+      "retrieved": [
+        {
+          "source": "onboarding_guide_ar.docx",
+          "page": null,
+          "section": "المزايا",
+          "score": 0.0325
+        },
+        {
+          "source": "onboarding_guide_ar.docx",
+          "page": null,
+          "section": "الأسبوع الأول",
+          "score": 0.0323
+        },
+        {
+          "source": "onboarding_guide_ar.docx",
+          "page": null,
+          "section": "التواصل الداخلي",
+          "score": 0.0308
+        },
+        {
+          "source": "incentives_policy_ar.docx",
+          "page": null,
+          "section": "رابعاً: بدل العمل الإضافي",
+          "score": 0.0159
+        },
+        {
+          "source": "incentives_policy_ar.docx",
+          "page": null,
+          "section": "ثالثاً: بدل التعلم والتطوير",
+          "score": 0.0156
+        }
+      ]
+    },
+    {
+      "id": "u03",
+      "question": "Is there a company car allowance?",
+      "language": "en",
+      "tags": [
+        "unanswerable"
+      ],
+      "answerable": false,
+      "expected_answer": "NOT_FOUND",
+      "expected": [],
+      "queries": [
+        "Is there a company car allowance?"
+      ],
+      "timings": {
+        "search_ms": 17,
+        "retrieval_ms": 17
+      },
+      "tokens": {},
+      "retrieved": [
+        {
+          "source": "travel_expense_policy_en.pdf",
+          "page": 1,
+          "section": "1. Approval",
+          "score": 0.0328
+        },
+        {
+          "source": "it_security_policy_en.pdf",
+          "page": 1,
+          "section": "1. Passwords and Authentication",
+          "score": 0.0323
+        },
+        {
+          "source": "it_security_policy_en.pdf",
+          "page": 2,
+          "section": "3. Remote Access",
+          "score": 0.0315
+        },
+        {
+          "source": "hr_policy_en.pdf",
+          "page": 3,
+          "section": "5. Parental Leave",
+          "score": 0.0159
+        },
+        {
+          "source": "salary_bands_2026_en.pdf",
+          "page": 1,
+          "section": "1. Engineering Bands (monthly gross, EGP)",
+          "score": 0.0154
+        }
+      ]
+    },
+    {
+      "id": "u04",
+      "question": "كم عدد موظفي الشركة؟",
+      "language": "ar-msa",
+      "tags": [
+        "unanswerable",
+        "near-miss"
+      ],
+      "answerable": false,
+      "expected_answer": "NOT_FOUND",
+      "expected": [],
+      "queries": [
+        "كم عدد موظفي الشركة؟"
+      ],
+      "timings": {
+        "search_ms": 17,
+        "retrieval_ms": 17
+      },
+      "tokens": {},
+      "retrieved": [
+        {
+          "source": "onboarding_guide_ar.docx",
+          "page": null,
+          "section": "نبذة عن الشركة",
+          "score": 0.0325
+        },
+        {
+          "source": "onboarding_guide_ar.docx",
+          "page": null,
+          "section": "المزايا",
+          "score": 0.0323
+        },
+        {
+          "source": "incentives_policy_ar.docx",
+          "page": null,
+          "section": "أولاً: المكافأة السنوية",
+          "score": 0.0318
+        },
+        {
+          "source": "onboarding_guide_ar.docx",
+          "page": null,
+          "section": "التواصل الداخلي",
+          "score": 0.0315
+        },
+        {
+          "source": "incentives_policy_ar.docx",
+          "page": null,
+          "section": "ثانياً: حافز ترشيح الموظفين",
+          "score": 0.0154
+        }
+      ]
+    },
+    {
+      "id": "u05",
+      "question": "What is the salary range for a Principal Engineer (L5)?",
+      "language": "en",
+      "tags": [
+        "unanswerable",
+        "near-miss"
+      ],
+      "answerable": false,
+      "expected_answer": "NOT_FOUND",
+      "expected": [],
+      "queries": [
+        "What is the salary range for a Principal Engineer (L5)?"
+      ],
+      "timings": {
+        "search_ms": 20,
+        "retrieval_ms": 20
+      },
+      "tokens": {},
+      "retrieved": [
+        {
+          "source": "salary_bands_2026_en.pdf",
+          "page": 1,
+          "section": "1. Engineering Bands (monthly gross, EGP)",
+          "score": 0.0328
+        },
+        {
+          "source": "it_security_policy_en.pdf",
+          "page": 2,
+          "section": "3. Remote Access",
+          "score": 0.032
+        },
+        {
+          "source": "hr_policy_en.pdf",
+          "page": 2,
+          "section": "3. Annual Leave",
+          "score": 0.0161
+        },
+        {
+          "source": "hr_policy_en.pdf",
+          "page": 3,
+          "section": "5. Parental Leave",
+          "score": 0.0156
+        },
+        {
+          "source": "travel_expense_policy_en.pdf",
+          "page": 2,
+          "section": "3. Flights",
+          "score": 0.0154
+        }
+      ]
+    },
+    {
+      "id": "u06",
+      "question": "في بدل مواصلات شهري للموظفين؟",
+      "language": "ar-eg",
+      "tags": [
+        "unanswerable",
+        "near-miss"
+      ],
+      "answerable": false,
+      "expected_answer": "NOT_FOUND",
+      "expected": [],
+      "queries": [
+        "في بدل مواصلات شهري للموظفين؟"
+      ],
+      "timings": {
+        "search_ms": 21,
+        "retrieval_ms": 21
+      },
+      "tokens": {},
+      "retrieved": [
+        {
+          "source": "incentives_policy_ar.docx",
+          "page": null,
+          "section": "ثالثاً: بدل التعلم والتطوير",
+          "score": 0.0328
+        },
+        {
+          "source": "incentives_policy_ar.docx",
+          "page": null,
+          "section": "ثانياً: حافز ترشيح الموظفين",
+          "score": 0.032
+        },
+        {
+          "source": "incentives_policy_ar.docx",
+          "page": null,
+          "section": "رابعاً: بدل العمل الإضافي",
+          "score": 0.0313
+        },
+        {
+          "source": "incentives_policy_ar.docx",
+          "page": null,
+          "section": "أولاً: المكافأة السنوية",
+          "score": 0.0161
+        },
+        {
+          "source": "onboarding_guide_ar.docx",
+          "page": null,
+          "section": "الأسبوع الأول",
+          "score": 0.0156
+        }
+      ]
+    },
+    {
+      "id": "u07",
+      "question": "How many days of bereavement leave do employees get?",
+      "language": "en",
+      "tags": [
+        "unanswerable",
+        "near-miss"
+      ],
+      "answerable": false,
+      "expected_answer": "NOT_FOUND",
+      "expected": [],
+      "queries": [
+        "How many days of bereavement leave do employees get?"
+      ],
+      "timings": {
+        "search_ms": 19,
+        "retrieval_ms": 19
+      },
+      "tokens": {},
+      "retrieved": [
+        {
+          "source": "hr_policy_en.pdf",
+          "page": 2,
+          "section": "3. Annual Leave",
+          "score": 0.0328
+        },
+        {
+          "source": "hr_policy_en.pdf",
+          "page": 3,
+          "section": "5. Parental Leave",
+          "score": 0.032
+        },
+        {
+          "source": "hr_policy_en.pdf",
+          "page": 2,
+          "section": "3. Annual Leave",
+          "score": 0.032
+        },
+        {
+          "source": "travel_expense_policy_en.pdf",
+          "page": 2,
+          "section": "3. Flights",
+          "score": 0.0312
+        },
+        {
+          "source": "hr_policy_en.pdf",
+          "page": 1,
+          "section": "1. Working Hours",
+          "score": 0.0308
+        }
+      ]
+    },
+    {
+      "id": "u08",
+      "question": "ما الحد الأقصى لعدد الأجهزة الشخصية التي يمكن توصيلها بشبكة الشركة؟",
+      "language": "ar-msa",
+      "tags": [
+        "unanswerable",
+        "near-miss"
+      ],
+      "answerable": false,
+      "expected_answer": "NOT_FOUND",
+      "expected": [],
+      "queries": [
+        "ما الحد الأقصى لعدد الأجهزة الشخصية التي يمكن توصيلها بشبكة الشركة؟"
+      ],
+      "timings": {
+        "search_ms": 23,
+        "retrieval_ms": 23
+      },
+      "tokens": {},
+      "retrieved": [
+        {
+          "source": "onboarding_guide_ar.docx",
+          "page": null,
+          "section": "التواصل الداخلي",
+          "score": 0.032
+        },
+        {
+          "source": "onboarding_guide_ar.docx",
+          "page": null,
+          "section": "المزايا",
+          "score": 0.0315
+        },
+        {
+          "source": "incentives_policy_ar.docx",
+          "page": null,
+          "section": "أولاً: المكافأة السنوية",
+          "score": 0.0313
+        },
+        {
+          "source": "onboarding_guide_ar.docx",
+          "page": null,
+          "section": "نبذة عن الشركة",
+          "score": 0.0307
+        },
+        {
+          "source": "incentives_policy_ar.docx",
+          "page": null,
+          "section": "ثانياً: حافز ترشيح الموظفين",
+          "score": 0.0161
+        }
+      ]
+    }
+  ]
+}
