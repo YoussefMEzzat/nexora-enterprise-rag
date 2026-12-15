@@ -175,6 +175,14 @@ def summarize(rows: list[dict], meta: dict, retrieval_only: bool) -> dict:
     return summary
 
 
+def dump_results(summary: dict, rows: list[dict]) -> str:
+    """Readable summary, one line per question: diffs stay small and per-question changes
+    between runs show up as single-line changes in git."""
+    body = ",\n".join(json.dumps(r, ensure_ascii=False) for r in rows)
+    return (f'{{"summary": {json.dumps(summary, ensure_ascii=False, indent=1)},\n'
+            f'"rows": [\n{body}\n]}}\n')
+
+
 def run(config_name: str, effort: str | None, retrieval_only: bool, items: list[EvalItem],
         out_dir: Path, top_k: int) -> Path:
     config = get_config(config_name)
@@ -216,7 +224,7 @@ def run(config_name: str, effort: str | None, retrieval_only: bool, items: list[
     out = out_dir / f"{name}.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     summary = summarize(rows, meta, retrieval_only) if rows else meta
-    out.write_text(json.dumps({"summary": summary, "rows": rows}, ensure_ascii=False, indent=2), encoding="utf-8")
+    out.write_text(dump_results(summary, rows), encoding="utf-8")
     print(json.dumps({k: summary.get(k) for k in ("retrieval", "answer", "citation", "not_found", "latency_ms")
                       if k in summary}, ensure_ascii=False, indent=1, default=str)[:3000])
     print(f"-> {out.relative_to(ROOT)}")
