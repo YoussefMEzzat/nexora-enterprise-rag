@@ -235,6 +235,8 @@ def run(config_name: str, effort: str | None, retrieval_only: bool, items: list[
         "embedding_model": settings.embedding_model,
         "reranker_model": settings.reranker_model if config.rerank else None,
         "top_k": top_k, "candidate_k": settings.candidate_k, "rrf_k": settings.rrf_k,
+        "per_lang_k": settings.per_lang_k if config.lang_balanced else None,
+        "authority_boost": settings.authority_boost if config.authority else None,
         "wall_clock_s": round(time.perf_counter() - started, 1),
     }
     out = out_dir / f"{name}.json"

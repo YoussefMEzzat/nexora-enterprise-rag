@@ -86,3 +86,65 @@ def test_dense_config_keeps_week1_behaviour(store):
     from app import rag
     assert [h.id for h in rag.retrieve("annual leave", 3, store)] == \
            [h.id for h in retrieve("annual leave", 3, store, CONFIGS["A"]).hits]
+
+
+# ------------------------------------------------- E: language balance, F: authority
+
+@pytest.fixture(scope="module")
+def large_store():
+    s = VectorStore(client=QdrantClient(":memory:"), collection="test_large")
+    for d in (RAW, ROOT / "data" / "raw_extended"):
+        ingest_directory(d, s)
+    return s
+
+
+def _capture_rerank(monkeypatch, scores: dict[str, float] | None = None):
+    """Replace the cross-encoder (a model download) with a recorder; optional fixed scores by doc_type."""
+    from app import retrieval
+    seen: list = []
+
+    def fake(queries, hits, top_k=None):
+        seen.extend(hits)
+        scored = [retrieval.SearchHit(score=(scores or {}).get(h.payload.get("doc_type"), (scores or {}).get("*", 0.5)), text=h.text,
+                                      payload=h.payload, id=h.id) for h in hits]
+        scored.sort(key=lambda h: h.score, reverse=True)
+        return scored[:top_k or len(scored)]
+    monkeypatch.setattr(retrieval, "rerank", fake)
+    return seen
+
+
+def test_language_balanced_pool_has_both_languages(large_store, monkeypatch):
+    seen = _capture_rerank(monkeypatch)
+    retrieve("ما مدة إجازة الأمومة؟", 5, large_store, CONFIGS["E"])
+    langs = [h.payload["language"] for h in seen]
+    assert langs.count("ar") == 10 and langs.count("en") == 10  # an Arabic question still gets 10 English candidates
+    assert len({h.id for h in seen}) == 20
+
+
+def test_authority_config_drops_superseded_documents(large_store, monkeypatch):
+    seen = _capture_rerank(monkeypatch)
+    retrieve("annual leave days 2024 policy superseded", 5, large_store, CONFIGS["F"])
+    assert seen and not any(h.payload.get("status") == "superseded" for h in seen)
+    seen.clear()
+    retrieve("annual leave days 2024 policy superseded", 5, large_store, CONFIGS["E"])
+    assert any(h.payload.get("status") == "superseded" for h in seen)  # E still sees them
+
+
+def test_authority_boost_only_breaks_near_ties(large_store, monkeypatch):
+    from app.config import settings
+    # meeting notes slightly above the policy: x1.1 flips the order (0.75 x 1.1 > 0.80) ...
+    _capture_rerank(monkeypatch, {"meeting_notes": 0.80, "policy": 0.75})
+    hits = retrieve("remote work days per week", 5, large_store, CONFIGS["F"]).hits
+    assert hits[0].payload["doc_type"] == "policy" and hits[0].payload["status"] == "active"
+    # ... but a clearly better match keeps its place
+    _capture_rerank(monkeypatch, {"meeting_notes": 0.95, "policy": 0.40})
+    hits = retrieve("remote work days per week", 5, large_store, CONFIGS["F"]).hits
+    assert hits[0].payload["doc_type"] == "meeting_notes"
+    assert settings.authority_boost == pytest.approx(0.1)
+
+
+def test_authority_boost_cannot_lift_policies_when_reranker_is_unsure(large_store, monkeypatch):
+    """Regression test for the additive version: all scores near zero must stay in reranker order."""
+    _capture_rerank(monkeypatch, {"guide": 0.0003, "*": 0.0001})  # every other doc_type, policies included
+    hits = retrieve("الغدا ببلاش أنهي أيام؟", 5, large_store, CONFIGS["F"]).hits
+    assert hits[0].payload["doc_type"] == "guide"

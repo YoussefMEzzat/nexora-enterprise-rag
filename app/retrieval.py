@@ -5,6 +5,10 @@
   C  hybrid+rerank  B, 20 candidates re-scored by a cross-encoder -> top 5
   D  C+rewrite      C, run for several LLM-written query variants (same-language
                     rewrite + English translation of Arabic questions)
+  E  lang-balanced  first stage per language: top 10 Arabic + top 10 English chunks
+                    (hybrid, filtered on the language payload), then rerank
+  F  E+authority    E without superseded documents, plus a small relative post-rerank
+                    boost (x1.1) for active official policies
 
 Everything that turns text into BM25 tokens goes through the same Arabic
 normalization as the embedder, so "إجازة" / "اجازه" / "الإجازة" match.
@@ -18,6 +22,9 @@ import time
 from collections import Counter
 from dataclasses import dataclass, field
 from functools import lru_cache
+from typing import Callable
+
+from qdrant_client import models
 
 from app.arabic import normalize_for_embedding
 from app.config import settings
@@ -97,9 +104,14 @@ class BM25Index:
         self.chunks = chunks
         self.bm25 = BM25([tokenize(c.text) for c in chunks])
 
-    def search(self, query: str, k: int) -> list[SearchHit]:
-        return [SearchHit(score=s, text=self.chunks[i].text, payload=self.chunks[i].payload, id=self.chunks[i].id)
-                for i, s in self.bm25.top_k(tokenize(query), k)]
+    def search(self, query: str, k: int, where: Callable[[dict], bool] | None = None) -> list[SearchHit]:
+        """Top k by BM25; `where` filters on the payload (same filter as the dense search),
+        applied before the cut so a filtered search still returns k hits when it can."""
+        scores = self.bm25.scores(tokenize(query))
+        ranked = sorted((i for i, s in enumerate(scores) if s > 0 and (where is None or where(self.chunks[i].payload))),
+                        key=lambda i: scores[i], reverse=True)[:k]
+        return [SearchHit(score=scores[i], text=self.chunks[i].text, payload=self.chunks[i].payload, id=self.chunks[i].id)
+                for i in ranked]
 
 
 _bm25_cache: dict[tuple, BM25Index] = {}
@@ -141,15 +153,16 @@ def get_reranker():
     return CrossEncoder(settings.reranker_model, max_length=512)
 
 
-def rerank(queries: list[str], hits: list[SearchHit], top_k: int) -> list[SearchHit]:
+def rerank(queries: list[str], hits: list[SearchHit], top_k: int | None = None) -> list[SearchHit]:
     """Score every (query, chunk) pair with the cross-encoder; a chunk keeps its best score
-    over all query variants. The cross-encoder reads the original (un-normalized) text."""
+    over all query variants. The cross-encoder reads the original (un-normalized) text.
+    top_k=None returns every hit, re-ordered."""
     if not hits:
         return []
     pairs = [(q, h.text) for q in queries for h in hits]
     raw = get_reranker().predict(pairs, batch_size=16, show_progress_bar=False)
     best = [max(float(raw[qi * len(hits) + hi]) for qi in range(len(queries))) for hi in range(len(hits))]
-    order = sorted(range(len(hits)), key=lambda i: best[i], reverse=True)[:top_k]
+    order = sorted(range(len(hits)), key=lambda i: best[i], reverse=True)[:top_k or len(hits)]
     return [SearchHit(score=round(best[i], 4), text=hits[i].text, payload=hits[i].payload, id=hits[i].id)
             for i in order]
 
@@ -197,6 +210,8 @@ class RetrievalConfig:
     hybrid: bool = False
     rerank: bool = False
     rewrite: bool = False
+    lang_balanced: bool = False  # E: separate top-k per language before reranking
+    authority: bool = False      # F: drop superseded docs, boost active policies after reranking
 
 
 CONFIGS = {
@@ -204,7 +219,34 @@ CONFIGS = {
     "B": RetrievalConfig("B", hybrid=True),
     "C": RetrievalConfig("C", hybrid=True, rerank=True),
     "D": RetrievalConfig("D", hybrid=True, rerank=True, rewrite=True),
+    "E": RetrievalConfig("E", hybrid=True, rerank=True, lang_balanced=True),
+    "F": RetrievalConfig("F", hybrid=True, rerank=True, lang_balanced=True, authority=True),
 }
+
+LANGUAGES = ("ar", "en")
+
+
+def _is_superseded(payload: dict) -> bool:
+    return payload.get("status") == "superseded"
+
+
+def _qdrant_filter(language: str | None, exclude_superseded: bool) -> models.Filter | None:
+    must = [models.FieldCondition(key="language", match=models.MatchValue(value=language))] if language else []
+    must_not = ([models.FieldCondition(key="status", match=models.MatchValue(value="superseded"))]
+                if exclude_superseded else [])
+    return models.Filter(must=must, must_not=must_not) if (must or must_not) else None
+
+
+def authority_multiplier(hit: SearchHit) -> float:
+    """Relative boost for an active official policy, applied *after* reranking: score x 1.1.
+
+    Relative, not additive: a first version added +0.1, and on questions where the reranker is
+    unsure about every chunk (all scores near 0, e.g. q38) that lifted every policy above the
+    right answer. Multiplying keeps the boost a tie-breaker between close scores (0.75 x 1.1
+    beats 0.80) and leaves both clear wins and near-zero scores in their order."""
+    p = hit.payload
+    active_policy = p.get("doc_type") == "policy" and p.get("status", "active") == "active"
+    return 1.0 + settings.authority_boost if active_policy else 1.0
 
 
 def get_config(name: str | None = None) -> RetrievalConfig:
@@ -250,16 +292,35 @@ def retrieve(question: str, top_k: int | None = None, store: VectorStore | None 
     embedder = get_embedder()
     rankings: list[list[str]] = []
     pool: dict[str, SearchHit] = {}
+    exclude = config.authority
     for query in queries:
-        lists = [store.search(embedder.embed_query(query), depth)]
+        vector = embedder.embed_query(query)
+        if config.lang_balanced:
+            # One fused (dense + BM25) list per language, each cut to per_lang_k. The pool is then
+            # their union: a guaranteed share of English chunks for an Arabic question and vice
+            # versa, instead of letting the embedder's same-language bias fill every slot.
+            for lang in LANGUAGES:
+                where = (lambda p, lang=lang: p.get("language") == lang and not (exclude and _is_superseded(p)))
+                lists = [store.search(vector, settings.per_lang_k, _qdrant_filter(lang, exclude)),
+                         get_bm25_index(store).search(query, settings.per_lang_k, where)]
+                for h in (h for hits in lists for h in hits):
+                    pool.setdefault(h.id, h)
+                fused = reciprocal_rank_fusion([[h.id for h in hits] for hits in lists], k=settings.rrf_k)
+                rankings.append([i for i, _ in fused[:settings.per_lang_k]])
+            continue
+        flt = _qdrant_filter(None, exclude)
+        lists = [store.search(vector, depth, flt)]
         if config.hybrid:
-            lists.append(get_bm25_index(store).search(query, depth))
+            lists.append(get_bm25_index(store).search(query, depth, (lambda p: not _is_superseded(p)) if exclude else None))
         for hits in lists:
             rankings.append([h.id for h in hits])
             for h in hits:
                 pool.setdefault(h.id, h)
 
-    if len(rankings) == 1:  # dense only, one query: keep cosine order and scores
+    if config.lang_balanced:  # union of the per-language lists: every one of them reaches the reranker
+        seen = dict.fromkeys(i for r in rankings for i in r)
+        candidates = [pool[i] for i in seen]
+    elif len(rankings) == 1:  # dense only, one query: keep cosine order and scores
         candidates = [pool[i] for i in rankings[0]]
     else:
         fused = reciprocal_rank_fusion(rankings, k=settings.rrf_k)[:depth]
@@ -268,7 +329,10 @@ def retrieve(question: str, top_k: int | None = None, store: VectorStore | None 
 
     if config.rerank:
         started = time.perf_counter()
-        hits = rerank(queries, candidates, top_k)
+        hits = rerank(queries, candidates, None if config.authority else top_k)
+        if config.authority:
+            hits = sorted((SearchHit(score=round(h.score * authority_multiplier(h), 4), text=h.text, payload=h.payload,
+                                     id=h.id) for h in hits), key=lambda h: h.score, reverse=True)[:top_k]
         timings["rerank_ms"] = int((time.perf_counter() - started) * 1000)
     else:
         hits = candidates[:top_k]

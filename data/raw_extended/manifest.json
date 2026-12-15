@@ -11,6 +11,7 @@
       "finance",
       "admin"
     ],
+    "doc_type": "policy",
     "status": "superseded"
   },
   "travel_expense_policy_2025_superseded_en.pdf": {
@@ -23,6 +24,7 @@
       "finance",
       "admin"
     ],
+    "doc_type": "policy",
     "status": "superseded"
   },
   "travel_expense_policy_2027_draft_en.pdf": {
@@ -35,6 +37,7 @@
       "finance",
       "admin"
     ],
+    "doc_type": "policy",
     "status": "draft"
   },
   "salary_bands_2025_superseded_en.pdf": {
@@ -46,6 +49,7 @@
       "hr",
       "admin"
     ],
+    "doc_type": "policy",
     "status": "superseded"
   },
   "incentives_policy_2024_superseded_ar.docx": {
@@ -60,6 +64,7 @@
       "finance",
       "admin"
     ],
+    "doc_type": "policy",
     "status": "superseded"
   },
   "onboarding_guide_dubai_ar.docx": {
@@ -74,7 +79,8 @@
       "finance",
       "admin"
     ],
-    "status": "current"
+    "doc_type": "guide",
+    "status": "active"
   },
   "procurement_policy_en.pdf": {
     "title": "Procurement Policy",
@@ -88,7 +94,8 @@
       "finance",
       "admin"
     ],
-    "status": "current"
+    "doc_type": "policy",
+    "status": "active"
   },
   "procurement_procedures_ar.docx": {
     "title": "إجراءات المشتريات",
@@ -102,7 +109,8 @@
       "finance",
       "admin"
     ],
-    "status": "current"
+    "doc_type": "sop",
+    "status": "active"
   },
   "legal_contracts_guide_en.pdf": {
     "title": "Legal and Contracts Guide",
@@ -116,7 +124,8 @@
       "finance",
       "admin"
     ],
-    "status": "current"
+    "doc_type": "guide",
+    "status": "active"
   },
   "engineering_handbook_en.pdf": {
     "title": "Engineering Handbook",
@@ -130,7 +139,8 @@
       "finance",
       "admin"
     ],
-    "status": "current"
+    "doc_type": "sop",
+    "status": "active"
   },
   "customer_support_sop_en.pdf": {
     "title": "Customer Support SOPs",
@@ -144,7 +154,8 @@
       "finance",
       "admin"
     ],
-    "status": "current"
+    "doc_type": "sop",
+    "status": "active"
   },
   "customer_support_sop_ar.docx": {
     "title": "إجراءات دعم العملاء",
@@ -158,7 +169,8 @@
       "finance",
       "admin"
     ],
-    "status": "current"
+    "doc_type": "sop",
+    "status": "active"
   },
   "product_nexora_assist_en.pdf": {
     "title": "Nexora Assist Product Sheet",
@@ -172,7 +184,8 @@
       "finance",
       "admin"
     ],
-    "status": "current"
+    "doc_type": "product_sheet",
+    "status": "active"
   },
   "product_nexora_vision_en.pdf": {
     "title": "Nexora Vision Product Sheet",
@@ -186,7 +199,8 @@
       "finance",
       "admin"
     ],
-    "status": "current"
+    "doc_type": "product_sheet",
+    "status": "active"
   },
   "product_nexora_docsai_en.pdf": {
     "title": "Nexora DocsAI Product Sheet",
@@ -200,7 +214,8 @@
       "finance",
       "admin"
     ],
-    "status": "current"
+    "doc_type": "product_sheet",
+    "status": "active"
   },
   "product_nexora_voice_en.pdf": {
     "title": "Nexora Voice Product Sheet",
@@ -214,7 +229,8 @@
       "finance",
       "admin"
     ],
-    "status": "current"
+    "doc_type": "product_sheet",
+    "status": "active"
   },
   "meeting_notes_leadership_2026_en.pdf": {
     "title": "Leadership Meeting Notes 2026",
@@ -227,7 +243,8 @@
       "finance",
       "admin"
     ],
-    "status": "current"
+    "doc_type": "meeting_notes",
+    "status": "active"
   },
   "meeting_notes_hr_2026_ar.docx": {
     "title": "محاضر اجتماعات الموارد البشرية 2026",
@@ -238,7 +255,8 @@
       "hr",
       "admin"
     ],
-    "status": "current"
+    "doc_type": "meeting_notes",
+    "status": "active"
   },
   "customer_case_studies_en.pdf": {
     "title": "Customer Case Studies",
@@ -252,7 +270,8 @@
       "finance",
       "admin"
     ],
-    "status": "current"
+    "doc_type": "case_study",
+    "status": "active"
   },
   "product_faq_ar.docx": {
     "title": "الأسئلة الشائعة عن منتجات نكسورا",
@@ -266,6 +285,7 @@
       "finance",
       "admin"
     ],
-    "status": "current"
+    "doc_type": "faq",
+    "status": "active"
   }
 }

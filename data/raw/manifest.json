@@ -10,7 +10,9 @@
       "hr",
       "finance",
       "admin"
-    ]
+    ],
+    "doc_type": "policy",
+    "status": "active"
   },
   "it_security_policy_en.pdf": {
     "title": "Information Security Policy",
@@ -23,7 +25,9 @@
       "hr",
       "finance",
       "admin"
-    ]
+    ],
+    "doc_type": "policy",
+    "status": "active"
   },
   "travel_expense_policy_en.pdf": {
     "title": "Travel and Expense Policy",
@@ -34,7 +38,9 @@
       "manager",
       "finance",
       "admin"
-    ]
+    ],
+    "doc_type": "policy",
+    "status": "active"
   },
   "salary_bands_2026_en.pdf": {
     "title": "Salary Bands 2026",
@@ -44,7 +50,9 @@
     "allowed_roles": [
       "hr",
       "admin"
-    ]
+    ],
+    "doc_type": "policy",
+    "status": "active"
   },
   "incentives_policy_ar.docx": {
     "title": "لائحة الحوافز والمكافآت",
@@ -57,7 +65,9 @@
       "hr",
       "finance",
       "admin"
-    ]
+    ],
+    "doc_type": "policy",
+    "status": "active"
   },
   "onboarding_guide_ar.docx": {
     "title": "دليل الموظف الجديد",
@@ -70,6 +80,8 @@
       "hr",
       "finance",
       "admin"
-    ]
+    ],
+    "doc_type": "guide",
+    "status": "active"
   }
 }

@@ -32,11 +32,17 @@ class Settings:
 
     # Retrieval
     top_k: int = int(os.getenv("TOP_K", "5"))
-    # A = dense, B = hybrid BM25 + dense (RRF), C = B + reranker, D = C + query rewriting
+    # A = dense, B = hybrid BM25 + dense (RRF), C = B + reranker, D = C + query rewriting,
+    # E = C with a language-balanced first stage, F = E + document authority (status / doc_type)
     retrieval_config: str = os.getenv("RETRIEVAL_CONFIG", "A").upper()
     # Candidates per retriever before fusion / reranking ("retrieve 20 -> top 5")
     candidate_k: int = int(os.getenv("RETRIEVAL_CANDIDATES", "20"))
     rrf_k: int = int(os.getenv("RRF_K", "60"))
+    # E / F: candidates per language (Arabic + English) in the language-balanced first stage
+    per_lang_k: int = int(os.getenv("RETRIEVAL_PER_LANGUAGE", "10"))
+    # F: an active official policy's reranker score is multiplied by (1 + this). 0.1 was fixed
+    # up front, not tuned on the eval set, so the eval stays a fair test of it.
+    authority_boost: float = float(os.getenv("AUTHORITY_BOOST", "0.1"))
     reranker_model: str = os.getenv("RERANKER_MODEL", "BAAI/bge-reranker-v2-m3")
 
     # LLM: any OpenAI-compatible endpoint (OpenAI, Groq, Gemini, Ollama, ...)

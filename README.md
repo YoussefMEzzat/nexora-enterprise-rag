@@ -46,6 +46,8 @@ An internal knowledge assistant for **Nexora Tech** (a fictional Egyptian AI com
 - **Query rewriting keeps the original question.** Variants are added, never substituted, and a failed or garbled rewrite falls back to config C. The English translation targets the cross-lingual gap; the same-language rewrite turns Egyptian dialect into MSA for BM25.
 - **The judge is strict and reference-based**: "correct" means every requested fact matches, including applying a rule to the asker's case (Dubai → Gulf rate). It runs at temperature 0 and provider-default effort, and is called only when the system actually answered an answerable question. NOT_FOUND cases are scored without an LLM.
 - **Free-tier-proof eval runner.** Requests are paced (`--min-interval`), retried with exponential backoff that honours `Retry-After`, and stop at once on a *daily* quota error. Every response is cached by its exact request, so a re-run costs zero quota, and cached replays report the original latency and tokens.
+- **Language-balanced candidates (E).** With a multilingual embedder, same-language bias is a *recall* problem that no reranker can fix: a chunk that never enters the pool can't be reranked. Filtering on the `language` payload guarantees each language a share of the pool. It costs one extra filtered search per language (milliseconds), not more reranker pairs.
+- **Document authority as metadata, not as text (F).** `status` and `doc_type` live in the manifest and payload, so superseded documents are dropped by a filter (and could be opted back in for historical questions). Official policies win close calls via a small relative boost after reranking, not before it, so the cross-encoder's relevance judgement stays primary.
 - **Latency is the sum of the stages a user waits for** (rewrite + retrieval + rerank + LLM). It excludes model loading and the runner's own pacing sleeps, but includes backoff waits after a 429, because a real user would feel those.
 
 ## The fake company data
@@ -127,15 +129,24 @@ Retrieval metrics cover the answerable questions. A chunk counts as relevant onl
   [`tests/test_extended_corpus.py`](tests/test_extended_corpus.py) guarantees that the new documents don't change any original answer and don't make an unanswerable question answerable.
 
 ### Retrieval, small vs large corpus (measured 2026-12-15)
-`intfloat/multilingual-e5-base` on CPU, local Qdrant, top-k 5, candidates per retriever 20. The **same 42 answerable original questions** are scored on both corpora.
+`intfloat/multilingual-e5-base` on CPU, local Qdrant, top-k 5. The **same 42 answerable original questions** are scored on both corpora. The cross-lingual and Arabic columns cover every answerable question on that corpus (42 small, 58 large).
 
-| Config | Small (17 chunks) hit@1 / hit@5 / MRR | **Large (204 chunks)** hit@1 / hit@5 / MRR | Large: 16 hard Qs hit@5 | Cross-lingual hit@5 small → large | Arabic Qs hit@5 small → large | Retrieval p50 (large) |
+| Config | Small (17 chunks) hit@1 / hit@5 / MRR | **Large (204 chunks)** hit@1 / hit@5 / MRR | Large: 16 hard Qs hit@5 | Cross-lingual hit@5 small → large | Arabic Qs hit@5 small → large | Retrieval p50 / p95 (large) |
 |---|---|---|---|---|---|---|
-| **A** dense (Week 1) | 55% / 71% / 0.61 | 31% / 55% / 0.42 | 88% | 48% → 37% | 55% → 41% | 20 ms |
-| **B** BM25 + dense, RRF | 50% / 74% / 0.57 | 33% / 55% / 0.42 | 88% | 52% → 26% | 59% → 45% | 22 ms |
-| **C** B + bge-reranker-v2-m3, 20 → 5 | **98% / 100% / 0.99** | 48% / 67% / 0.56 | 88% | 100% → 41% | 100% → 52% | 4.6 s |
-| C with a deeper pool, 50 → 5 | — | **62% / 90% / 0.74** | 88% | — → 78% | — → 83% | 9.7 s (p95 16 s) |
+| **A** dense (Week 1) | 55% / 71% / 0.61 | 31% / 55% / 0.42 | 88% | 48% → 37% | 55% → 41% | 20 / 25 ms |
+| **B** BM25 + dense, RRF | 50% / 74% / 0.57 | 33% / 55% / 0.42 | 88% | 52% → 26% | 59% → 45% | 22 / 28 ms |
+| **C-20** B + bge-reranker-v2-m3, 20 → 5 | 98% / 100% / 0.99 | 48% / 67% / 0.56 | 88% | 100% → 41% | 100% → 52% | 4.6 / 5.1 s |
+| **C-50** same, 50 → 5 | — | 62% / 90% / 0.74 | 88% | — → 78% | — → 83% | 9.7 / 16.3 s |
+| **E** language-balanced first stage, 10 AR + 10 EN → 5 | 98% / 100% / 0.99 | 67% / 93% / 0.78 | 88% | 100% → 85% | 100% → 83% | 5.2 / 5.6 s |
+| **F** E + document authority | **98% / 100% / 0.99** | **81% / 95% / 0.87** | **94%** | 100% → 89% | 100% → 90% | 4.7 / 5.1 s |
+| F, first version (additive +0.1 boost) | 95% / 98% / 0.96 | 81% / 95% / 0.87 | 94% | 100% → 89% | 95% → 90% | 4.9 / 5.5 s |
 | **D** C + query rewriting | *pending (LLM outage)* | *pending* | | | | |
+
+- **C-20 vs C-50.** Same reranker, deeper pool: recall goes up (67% → 90%), but latency doubles, because the cross-encoder cost grows linearly with the number of candidates.
+- **E** fixes the first stage instead of enlarging it. It runs the hybrid search twice with a `language` payload filter and sends the top 10 Arabic plus top 10 English chunks to the reranker. Same 20 pairs as C-20, so similar latency, but hit@5 rises from 67% to 93%, above C-50 at half its latency. Cross-lingual rises from 41% to 85%.
+- **F** adds `doc_type` (policy, sop, guide, product_sheet, faq, meeting_notes, case_study) and `status` (active, draft, superseded) to the manifest and payload. Superseded documents are excluded in both retrievers. After reranking, active official policies get a ×1.1 score boost. F moves 13 questions up against E and none down, and is the best config on every metric: hit@1 rises from 67% to 81% on the original questions, hard questions from 88% to 94%.
+- **Why the boost is relative.** The first version *added* 0.1. On the small corpus that broke q38 («الغدا ببلاش أنهي أيام؟»): the reranker scores every chunk near 0 (the right one 0.0003), so +0.1 lifted every policy above the right answer. Multiplying keeps the boost a tie-breaker between close scores and leaves near-zero scores in order. I made this change *after* seeing that eval result; the additive run stays in the table, and a regression test covers the case. The 0.1 factor itself was fixed up front and not tuned.
+- **F does not fix q03** (see Where it fails): the HR policy moves from #4 to #3, still behind two meeting-note pages.
 
 On the small corpus, C with only 10 candidates scored the same as with 20 (2.6 s instead of 4.6 s). Reproduce:
 ```bash
@@ -143,13 +154,14 @@ python scripts/evaluate.py --config A B C --retrieval-only                    # 
 python scripts/ingest.py --reset --collection nexora_docs_large --dir data/raw data/raw_extended
 python scripts/evaluate.py --config A B C --retrieval-only --corpus large      # large
 RETRIEVAL_CANDIDATES=50 python scripts/evaluate.py --config C --retrieval-only --corpus large
+python scripts/evaluate.py --config E F --retrieval-only --corpus large
 ```
 
 ### Why the small-corpus 100% was optimistic
 - **On 17 chunks, first-stage recall is 100% by construction.** "Retrieve 20" returns every chunk, so the reranker only has to *sort* the whole corpus. That measures the reranker alone, never the retrieval pipeline. My earlier check, re-running with 10 candidates and getting the same score, didn't catch this: 10 of 17 is still most of the corpus.
 - **On 204 chunks, the bottleneck moves to candidate generation.** All 16 of C's misses on the large corpus are questions whose relevant chunk is *not* among the 20 fused candidates. In every case where it was a candidate, the reranker put it in the top 5. C's hit@5 is therefore capped by the first stage's recall@20.
 - **The first stage loses the cross-lingual questions.** The large corpus has 8× more Arabic chunks (8 → 64), and e5's same-language bias fills the dense candidates with them: for q13 all 20 dense candidates are Arabic. BM25 can't help across languages. Cross-lingual hit@5 falls from 100% to 41%, and Week 1's Q2 (q06) is lost again.
-- **A deeper pool confirms the diagnosis but isn't free.** With 50 candidates, hit@5 recovers to 90% (cross-lingual 78%, q06 back at #1), but reranking 50 pairs on CPU doubles latency (p50 9.7 s, p95 16 s). The cheaper fix targets recall directly: an English translation of Arabic questions puts English chunks into the pool (config D, pending), or a better multilingual embedder (e.g. bge-m3).
+- **A deeper pool confirms the diagnosis but isn't free.** With 50 candidates, hit@5 recovers to 90% (cross-lingual 78%, q06 back at #1), but reranking 50 pairs on CPU doubles latency (p50 9.7 s, p95 16 s). The cheaper fix targets recall directly. Config E reserves half the pool for each language: 93% at C-20's cost. An English translation of Arabic questions (config D, pending) or a better multilingual embedder (e.g. bge-m3) would attack the same problem.
 - **The distractors themselves did less damage than the volume.** The 16 hard questions score 88% hit@5 in every config. For h01, h03, h05, h07, h09 and h11, the current document ranks #1 above its superseded or draft twin, because the "SUPERSEDED" wording and the different numbers make those chunks a worse match. The two hard-question misses (h02, h08) are cross-lingual, not distractor wins.
 
 ### End to end (pending)
@@ -166,7 +178,8 @@ Answer correctness (LLM judge), citation correctness, NOT_FOUND precision/recall
 
 ### After Week 2 (measured)
 - **Candidate recall on a realistic corpus (large corpus, C at 20 → 5: 16 of 58 answerable questions missed).** Every miss is a first-stage miss. Example: «ما مدة إجازة الأمومة؟» (q13) gets 20 Arabic dense candidates and a top 5 made of the current and 2024 incentives policies, the Dubai onboarding guide and the procurement procedures. It never sees the English HR page 3.
-- **A rejected proposal outranks the policy (q03, large corpus, 50 → 5).** «كم يوماً في الأسبوع يمكنني العمل عن بُعد؟» puts the two leadership meeting-note pages about the *rejected* 3-remote-days proposal at #1 and #2, and the HR policy at #4. They match "remote days per week" better than the policy text does. Metadata such as `status` and `department` should reach the ranker (Week 3), and the LLM has to be told that meeting notes are not policy.
+- **A rejected proposal outranks the policy, even with document authority (q03, large corpus).** «كم يوماً في الأسبوع يمكنني العمل عن بُعد؟» puts the two leadership meeting-note pages about the *rejected* 3-remote-days proposal at #1 and #2. The HR policy is #4 in C-50 and E, and #3 in F. The reranker is confident the meeting notes are the better match (0.91 and 0.67 against 0.23 for the policy). They literally say "3 remote days per week", while the policy says "up to 2 days per week". A boost big enough to close a 0.68 gap would override relevance everywhere, so F deliberately doesn't do that.
+  - **Next steps:** the policy is still in the top 5, so the next fix belongs in answer generation. Show each passage's `doc_type`/`status` to the LLM and tell it that meeting notes record discussions, not policy. For policy-type questions, Week 3's agent can also filter by `doc_type`.
 - **Superseded twins in the top 5 (h02, h08).** For Arabic questions about current remote days and maternity leave, the top 2 are the current *and* the superseded 2024 incentives policy, neither of which is relevant. Both are Arabic, so they win on language rather than content.
 - **Distractor between documents (q40, config C rank 2).** «لو تقييمي «يفوق التوقعات»، الزيادة في المرتب هتبقى كام في المية؟» (a question about the salary *raise*) ranks the incentives policy first, because its bonus rule uses the exact same phrase «يفوق التوقعات» ("exceeds expectations"). The salary-bands page with the 20–30% raise is #2, so it still reaches the LLM. Ranking on the shared phrase over the asked-for quantity is a typical reranker failure.
 - **Lexical search across languages (B).** As above, BM25 drags English questions toward English chunks even when the answer is in an Arabic document.
@@ -193,6 +206,8 @@ Run on 2026-12-15 with `intfloat/multilingual-e5-base` (CPU), local Qdrant, top-
 - **Cross-lingual retrieval miss (Q2).** An Egyptian-Arabic question about leave does not retrieve the English HR policy: its correct chunk ranks 6–7 of 17, below every Arabic passage, so the LLM rightly answers NOT_FOUND. A Modern Standard Arabic rewording ranks the same, and turning Arabic normalization off changes nothing, so this is e5's same-language bias, not a bug. → **Week 2: reranker + query rewriting, measured on cross-lingual eval questions.**
 - **Low reasoning effort drops inference steps (Q3).** With the provider's default effort the model answered "120 USD, because Dubai is in the Gulf", but used up to ~2,000 hidden reasoning tokens and took up to 88 s. With `low` it stays at ~4–5 s, but it only quotes the rule. → Week 2 measures this trade-off on the full eval set instead of one question.
 - **Rate limits.** Free-tier 429s are absorbed by `LLM_MAX_RETRIES` (exponential backoff), at the cost of latency spikes.
+
+- **A fixed additive boost is unsafe when the reranker is unsure** (q38, F first version). See the Results notes. Score adjustments after a cross-encoder should be relative, or gated on a minimum score.
 
 ### Still open (later weeks)
 - No access control yet: anyone can retrieve salary bands (q39, q40 are answerable today) → **Week 3: RBAC filter in retrieval**.

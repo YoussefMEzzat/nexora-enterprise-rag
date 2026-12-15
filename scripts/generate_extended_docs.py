@@ -968,38 +968,40 @@ def product_faq_ar() -> dict:
 
 # ============================================================== registry
 
-def _meta(title, department, language, confidentiality="internal", roles=None, status="current"):
+# doc_type: policy | sop | guide | product_sheet | faq | meeting_notes | case_study
+# status:   active | draft | superseded
+def _meta(title, department, language, doc_type, confidentiality="internal", roles=None, status="active"):
     return {"title": title, "department": department, "language": language, "confidentiality": confidentiality,
-            "allowed_roles": roles or EVERYONE, "status": status}
+            "allowed_roles": roles or EVERYONE, "doc_type": doc_type, "status": status}
 
 
 DOCUMENTS = {
-    "hr_policy_2024_superseded_en.pdf": (HR_2024, _meta("Human Resources Policy 2024 (superseded)", "HR", "en",
+    "hr_policy_2024_superseded_en.pdf": (HR_2024, _meta("Human Resources Policy 2024 (superseded)", "HR", "en", "policy",
                                                         status="superseded")),
     "travel_expense_policy_2025_superseded_en.pdf": (TRAVEL_2025, _meta(
-        "Travel and Expense Policy 2025 (superseded)", "Finance", "en", roles=["manager", "finance", "admin"],
+        "Travel and Expense Policy 2025 (superseded)", "Finance", "en", "policy", roles=["manager", "finance", "admin"],
         status="superseded")),
     "travel_expense_policy_2027_draft_en.pdf": (TRAVEL_DRAFT_2027, _meta(
-        "Travel and Expense Policy 2027 (draft)", "Finance", "en", roles=["manager", "finance", "admin"],
+        "Travel and Expense Policy 2027 (draft)", "Finance", "en", "policy", roles=["manager", "finance", "admin"],
         status="draft")),
     "salary_bands_2025_superseded_en.pdf": (SALARY_2025, _meta(
-        "Salary Bands 2025 (superseded)", "HR", "en", "restricted", ["hr", "admin"], status="superseded")),
+        "Salary Bands 2025 (superseded)", "HR", "en", "policy", "restricted", ["hr", "admin"], status="superseded")),
     "incentives_policy_2024_superseded_ar.docx": (INCENTIVES_2024_AR, _meta(
-        "لائحة الحوافز والمكافآت 2024 (ملغاة)", "HR", "ar", status="superseded")),
-    "onboarding_guide_dubai_ar.docx": (DUBAI_AR, _meta("دليل الموظف الجديد - فرع دبي", "HR", "ar")),
-    "procurement_policy_en.pdf": (PROCUREMENT_EN, _meta("Procurement Policy", "Finance", "en")),
-    "procurement_procedures_ar.docx": (PROCUREMENT_AR, _meta("إجراءات المشتريات", "Finance", "ar")),
-    "legal_contracts_guide_en.pdf": (LEGAL_EN, _meta("Legal and Contracts Guide", "Legal", "en")),
-    "engineering_handbook_en.pdf": (ENGINEERING_EN, _meta("Engineering Handbook", "Engineering", "en")),
-    "customer_support_sop_en.pdf": (SUPPORT_EN, _meta("Customer Support SOPs", "Support", "en")),
-    "customer_support_sop_ar.docx": (SUPPORT_AR, _meta("إجراءات دعم العملاء", "Support", "ar")),
-    **{p["file"]: (product_doc(p), _meta(f"{p['name']} Product Sheet", "Product", "en")) for p in PRODUCTS},
+        "لائحة الحوافز والمكافآت 2024 (ملغاة)", "HR", "ar", "policy", status="superseded")),
+    "onboarding_guide_dubai_ar.docx": (DUBAI_AR, _meta("دليل الموظف الجديد - فرع دبي", "HR", "ar", "guide")),
+    "procurement_policy_en.pdf": (PROCUREMENT_EN, _meta("Procurement Policy", "Finance", "en", "policy")),
+    "procurement_procedures_ar.docx": (PROCUREMENT_AR, _meta("إجراءات المشتريات", "Finance", "ar", "sop")),
+    "legal_contracts_guide_en.pdf": (LEGAL_EN, _meta("Legal and Contracts Guide", "Legal", "en", "guide")),
+    "engineering_handbook_en.pdf": (ENGINEERING_EN, _meta("Engineering Handbook", "Engineering", "en", "sop")),
+    "customer_support_sop_en.pdf": (SUPPORT_EN, _meta("Customer Support SOPs", "Support", "en", "sop")),
+    "customer_support_sop_ar.docx": (SUPPORT_AR, _meta("إجراءات دعم العملاء", "Support", "ar", "sop")),
+    **{p["file"]: (product_doc(p), _meta(f"{p['name']} Product Sheet", "Product", "en", "product_sheet")) for p in PRODUCTS},
     "meeting_notes_leadership_2026_en.pdf": (meeting_notes(), _meta(
-        "Leadership Meeting Notes 2026", "Management", "en", roles=["manager", "hr", "finance", "admin"])),
+        "Leadership Meeting Notes 2026", "Management", "en", "meeting_notes", roles=["manager", "hr", "finance", "admin"])),
     "meeting_notes_hr_2026_ar.docx": (meeting_notes_ar(), _meta(
-        "محاضر اجتماعات الموارد البشرية 2026", "HR", "ar", roles=["hr", "admin"])),
-    "customer_case_studies_en.pdf": (case_studies(), _meta("Customer Case Studies", "Sales", "en")),
-    "product_faq_ar.docx": (product_faq_ar(), _meta("الأسئلة الشائعة عن منتجات نكسورا", "Product", "ar")),
+        "محاضر اجتماعات الموارد البشرية 2026", "HR", "ar", "meeting_notes", roles=["hr", "admin"])),
+    "customer_case_studies_en.pdf": (case_studies(), _meta("Customer Case Studies", "Sales", "en", "case_study")),
+    "product_faq_ar.docx": (product_faq_ar(), _meta("الأسئلة الشائعة عن منتجات نكسورا", "Product", "ar", "faq")),
 }
 
 
@@ -1008,7 +1010,8 @@ def main() -> None:
     manifest = {}
     for filename, (content, meta) in DOCUMENTS.items():
         path = OUT_DIR / filename
-        (write_pdf if filename.endswith(".pdf") else write_docx)(path, content)
+        if "--manifest-only" not in sys.argv:  # see generate_company_docs.py: avoids binary churn
+            (write_pdf if filename.endswith(".pdf") else write_docx)(path, content)
         manifest[filename] = meta
         print(f"wrote data/raw_extended/{filename}")
     (OUT_DIR / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")

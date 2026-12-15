@@ -11,6 +11,7 @@ Usage:
 from __future__ import annotations
 
 import json
+import sys
 from pathlib import Path
 
 from docx import Document
@@ -198,26 +199,32 @@ DOCUMENTS = {
     "hr_policy_en.pdf": (HR_POLICY, {
         "title": "Human Resources Policy", "department": "HR", "language": "en",
         "confidentiality": "internal", "allowed_roles": ["employee", "manager", "hr", "finance", "admin"],
+        "doc_type": "policy", "status": "active",
     }),
     "it_security_policy_en.pdf": (IT_SECURITY, {
         "title": "Information Security Policy", "department": "IT", "language": "en",
         "confidentiality": "internal", "allowed_roles": ["employee", "manager", "hr", "finance", "admin"],
+        "doc_type": "policy", "status": "active",
     }),
     "travel_expense_policy_en.pdf": (TRAVEL_EXPENSE, {
         "title": "Travel and Expense Policy", "department": "Finance", "language": "en",
         "confidentiality": "internal", "allowed_roles": ["manager", "finance", "admin"],
+        "doc_type": "policy", "status": "active",
     }),
     "salary_bands_2026_en.pdf": (SALARY_BANDS, {
         "title": "Salary Bands 2026", "department": "HR", "language": "en",
         "confidentiality": "restricted", "allowed_roles": ["hr", "admin"],
+        "doc_type": "policy", "status": "active",
     }),
     "incentives_policy_ar.docx": (INCENTIVES_AR, {
         "title": "لائحة الحوافز والمكافآت", "department": "HR", "language": "ar",
         "confidentiality": "internal", "allowed_roles": ["employee", "manager", "hr", "finance", "admin"],
+        "doc_type": "policy", "status": "active",
     }),
     "onboarding_guide_ar.docx": (ONBOARDING_AR, {
         "title": "دليل الموظف الجديد", "department": "HR", "language": "ar",
         "confidentiality": "internal", "allowed_roles": ["employee", "manager", "hr", "finance", "admin"],
+        "doc_type": "guide", "status": "active",
     }),
 }
 
@@ -255,11 +262,16 @@ def write_docx(path: Path, doc: dict) -> None:
 
 
 def main() -> None:
+    # --manifest-only rewrites manifest.json without touching the PDFs / DOCX (reportlab stamps a
+    # creation date into every PDF, so regenerating them churns binary files for no content change)
+    manifest_only = "--manifest-only" in sys.argv
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     manifest = {}
     for filename, (content, meta) in DOCUMENTS.items():
         path = OUT_DIR / filename
-        if filename.endswith(".pdf"):
+        if manifest_only:
+            pass
+        elif filename.endswith(".pdf"):
             write_pdf(path, content)
         else:
             write_docx(path, content)
