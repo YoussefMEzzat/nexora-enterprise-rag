@@ -49,6 +49,8 @@ class Settings:
     # Week 2 judge deliberately does not use this setting and keeps the default.
     llm_reasoning_effort: str | None = os.getenv("LLM_REASONING_EFFORT") or None
     llm_max_retries: int = int(os.getenv("LLM_MAX_RETRIES", "6"))
+    # Per-request timeout: an overloaded provider can hang for minutes; better to retry
+    llm_timeout_s: float = float(os.getenv("LLM_TIMEOUT_S", "60"))
     # Minimum seconds between two real LLM requests (0 = no pacing). Evals set this so a
     # 50-question run does not burst past free-tier requests-per-minute limits.
     llm_min_interval_s: float = float(os.getenv("LLM_MIN_INTERVAL_S", "0"))
