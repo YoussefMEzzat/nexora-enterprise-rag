@@ -1,0 +1,271 @@
+{
+  "hr_policy_2024_superseded_en.pdf": {
+    "title": "Human Resources Policy 2024 (superseded)",
+    "department": "HR",
+    "language": "en",
+    "confidentiality": "internal",
+    "allowed_roles": [
+      "employee",
+      "manager",
+      "hr",
+      "finance",
+      "admin"
+    ],
+    "status": "superseded"
+  },
+  "travel_expense_policy_2025_superseded_en.pdf": {
+    "title": "Travel and Expense Policy 2025 (superseded)",
+    "department": "Finance",
+    "language": "en",
+    "confidentiality": "internal",
+    "allowed_roles": [
+      "manager",
+      "finance",
+      "admin"
+    ],
+    "status": "superseded"
+  },
+  "travel_expense_policy_2027_draft_en.pdf": {
+    "title": "Travel and Expense Policy 2027 (draft)",
+    "department": "Finance",
+    "language": "en",
+    "confidentiality": "internal",
+    "allowed_roles": [
+      "manager",
+      "finance",
+      "admin"
+    ],
+    "status": "draft"
+  },
+  "salary_bands_2025_superseded_en.pdf": {
+    "title": "Salary Bands 2025 (superseded)",
+    "department": "HR",
+    "language": "en",
+    "confidentiality": "restricted",
+    "allowed_roles": [
+      "hr",
+      "admin"
+    ],
+    "status": "superseded"
+  },
+  "incentives_policy_2024_superseded_ar.docx": {
+    "title": "لائحة الحوافز والمكافآت 2024 (ملغاة)",
+    "department": "HR",
+    "language": "ar",
+    "confidentiality": "internal",
+    "allowed_roles": [
+      "employee",
+      "manager",
+      "hr",
+      "finance",
+      "admin"
+    ],
+    "status": "superseded"
+  },
+  "onboarding_guide_dubai_ar.docx": {
+    "title": "دليل الموظف الجديد - فرع دبي",
+    "department": "HR",
+    "language": "ar",
+    "confidentiality": "internal",
+    "allowed_roles": [
+      "employee",
+      "manager",
+      "hr",
+      "finance",
+      "admin"
+    ],
+    "status": "current"
+  },
+  "procurement_policy_en.pdf": {
+    "title": "Procurement Policy",
+    "department": "Finance",
+    "language": "en",
+    "confidentiality": "internal",
+    "allowed_roles": [
+      "employee",
+      "manager",
+      "hr",
+      "finance",
+      "admin"
+    ],
+    "status": "current"
+  },
+  "procurement_procedures_ar.docx": {
+    "title": "إجراءات المشتريات",
+    "department": "Finance",
+    "language": "ar",
+    "confidentiality": "internal",
+    "allowed_roles": [
+      "employee",
+      "manager",
+      "hr",
+      "finance",
+      "admin"
+    ],
+    "status": "current"
+  },
+  "legal_contracts_guide_en.pdf": {
+    "title": "Legal and Contracts Guide",
+    "department": "Legal",
+    "language": "en",
+    "confidentiality": "internal",
+    "allowed_roles": [
+      "employee",
+      "manager",
+      "hr",
+      "finance",
+      "admin"
+    ],
+    "status": "current"
+  },
+  "engineering_handbook_en.pdf": {
+    "title": "Engineering Handbook",
+    "department": "Engineering",
+    "language": "en",
+    "confidentiality": "internal",
+    "allowed_roles": [
+      "employee",
+      "manager",
+      "hr",
+      "finance",
+      "admin"
+    ],
+    "status": "current"
+  },
+  "customer_support_sop_en.pdf": {
+    "title": "Customer Support SOPs",
+    "department": "Support",
+    "language": "en",
+    "confidentiality": "internal",
+    "allowed_roles": [
+      "employee",
+      "manager",
+      "hr",
+      "finance",
+      "admin"
+    ],
+    "status": "current"
+  },
+  "customer_support_sop_ar.docx": {
+    "title": "إجراءات دعم العملاء",
+    "department": "Support",
+    "language": "ar",
+    "confidentiality": "internal",
+    "allowed_roles": [
+      "employee",
+      "manager",
+      "hr",
+      "finance",
+      "admin"
+    ],
+    "status": "current"
+  },
+  "product_nexora_assist_en.pdf": {
+    "title": "Nexora Assist Product Sheet",
+    "department": "Product",
+    "language": "en",
+    "confidentiality": "internal",
+    "allowed_roles": [
+      "employee",
+      "manager",
+      "hr",
+      "finance",
+      "admin"
+    ],
+    "status": "current"
+  },
+  "product_nexora_vision_en.pdf": {
+    "title": "Nexora Vision Product Sheet",
+    "department": "Product",
+    "language": "en",
+    "confidentiality": "internal",
+    "allowed_roles": [
+      "employee",
+      "manager",
+      "hr",
+      "finance",
+      "admin"
+    ],
+    "status": "current"
+  },
+  "product_nexora_docsai_en.pdf": {
+    "title": "Nexora DocsAI Product Sheet",
+    "department": "Product",
+    "language": "en",
+    "confidentiality": "internal",
+    "allowed_roles": [
+      "employee",
+      "manager",
+      "hr",
+      "finance",
+      "admin"
+    ],
+    "status": "current"
+  },
+  "product_nexora_voice_en.pdf": {
+    "title": "Nexora Voice Product Sheet",
+    "department": "Product",
+    "language": "en",
+    "confidentiality": "internal",
+    "allowed_roles": [
+      "employee",
+      "manager",
+      "hr",
+      "finance",
+      "admin"
+    ],
+    "status": "current"
+  },
+  "meeting_notes_leadership_2026_en.pdf": {
+    "title": "Leadership Meeting Notes 2026",
+    "department": "Management",
+    "language": "en",
+    "confidentiality": "internal",
+    "allowed_roles": [
+      "manager",
+      "hr",
+      "finance",
+      "admin"
+    ],
+    "status": "current"
+  },
+  "meeting_notes_hr_2026_ar.docx": {
+    "title": "محاضر اجتماعات الموارد البشرية 2026",
+    "department": "HR",
+    "language": "ar",
+    "confidentiality": "internal",
+    "allowed_roles": [
+      "hr",
+      "admin"
+    ],
+    "status": "current"
+  },
+  "customer_case_studies_en.pdf": {
+    "title": "Customer Case Studies",
+    "department": "Sales",
+    "language": "en",
+    "confidentiality": "internal",
+    "allowed_roles": [
+      "employee",
+      "manager",
+      "hr",
+      "finance",
+      "admin"
+    ],
+    "status": "current"
+  },
+  "product_faq_ar.docx": {
+    "title": "الأسئلة الشائعة عن منتجات نكسورا",
+    "department": "Product",
+    "language": "ar",
+    "confidentiality": "internal",
+    "allowed_roles": [
+      "employee",
+      "manager",
+      "hr",
+      "finance",
+      "admin"
+    ],
+    "status": "current"
+  }
+}
