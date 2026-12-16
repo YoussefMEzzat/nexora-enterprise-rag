@@ -6,7 +6,9 @@
 from __future__ import annotations
 
 import json
+import os
 import tempfile
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Literal
 
@@ -20,7 +22,19 @@ from app.loaders import SUPPORTED_EXTENSIONS
 from app.rag import answer_question
 from app.vectorstore import VectorStore
 
-app = FastAPI(title="Nexora Enterprise RAG", version="0.3.0 (week 3)")
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    # WARMUP=1 loads the embedder, BM25 index and reranker at startup (~30-60 s on CPU), so the
+    # first user doesn't wait for them. Off by default: tests and `--reload` start instantly.
+    if os.getenv("WARMUP", "0") == "1":
+        from app.retrieval import get_config, warm_up
+        warm_up(get_config(), VectorStore())
+    yield
+
+
+app = FastAPI(title="Nexora Enterprise RAG", version="0.4.0 (week 4)", lifespan=lifespan)
 
 
 class AskRequest(BaseModel):

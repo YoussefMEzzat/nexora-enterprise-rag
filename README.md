@@ -120,6 +120,8 @@ python scripts/ask.py "travel allowance in Dubai" --retrieve-only   # inspect re
 
 uvicorn app.api:app --reload                           # http://localhost:8000/docs
 python scripts/create_user.py sara hr                  # API user; prints the key once
+DEMO_SECRET=<random> python scripts/seed_demo_users.py # one demo user per role, for the UI
+DEMO_SECRET=<same> streamlit run app/ui.py             # http://localhost:8501 (needs the API running)
 pytest -q                                              # offline tests, no key needed
 ```
 
