@@ -5,3 +5,4 @@ __pycache__/
 .pytest_cache/
 qdrant_data/
 evals/cache/
+users.json

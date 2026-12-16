@@ -9,15 +9,16 @@ import json
 import tempfile
 from pathlib import Path
 
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, File, Form, HTTPException, UploadFile
 from pydantic import BaseModel, Field
 
+from app.auth import ROLES, User, current_user, require_admin, validate_roles
 from app.ingest import ingest_file
 from app.loaders import SUPPORTED_EXTENSIONS
 from app.rag import answer_question
 from app.vectorstore import VectorStore
 
-app = FastAPI(title="Nexora Enterprise RAG", version="0.1.0 (week 1)")
+app = FastAPI(title="Nexora Enterprise RAG", version="0.3.0 (week 3)")
 
 
 class AskRequest(BaseModel):
@@ -25,14 +26,24 @@ class AskRequest(BaseModel):
     top_k: int | None = Field(None, ge=1, le=20)
 
 
+def get_store() -> VectorStore:
+    """FastAPI dependency; tests override it with an in-memory store."""
+    return VectorStore()
+
+
 @app.get("/health")
 def health() -> dict:
     return {"status": "ok"}
 
 
+@app.get("/me")
+def me(user: User = Depends(current_user)) -> dict:
+    return {"username": user.username, "roles": list(user.roles)}
+
+
 @app.get("/documents")
-def documents() -> list[dict]:
-    return VectorStore().list_documents()
+def documents(user: User = Depends(current_user), store: VectorStore = Depends(get_store)) -> list[dict]:
+    return store.list_documents()
 
 
 @app.post("/documents")
@@ -40,15 +51,17 @@ async def upload_document(
     file: UploadFile = File(...),
     department: str = Form("General"),
     confidentiality: str = Form("internal"),
-    allowed_roles: str = Form('["employee","manager","hr","finance","admin"]'),
+    allowed_roles: str = Form(json.dumps(list(ROLES))),
+    user: User = Depends(require_admin),
+    store: VectorStore = Depends(get_store),
 ) -> dict:
     suffix = Path(file.filename or "").suffix.lower()
     if suffix not in SUPPORTED_EXTENSIONS:
         raise HTTPException(400, f"Unsupported file type {suffix}. Allowed: {sorted(SUPPORTED_EXTENSIONS)}")
     try:
-        roles = json.loads(allowed_roles)
-    except json.JSONDecodeError:
-        raise HTTPException(400, "allowed_roles must be a JSON list, e.g. [\"hr\",\"admin\"]")
+        roles = list(validate_roles(json.loads(allowed_roles)))
+    except (json.JSONDecodeError, TypeError, ValueError):
+        raise HTTPException(400, f"allowed_roles must be a non-empty JSON list of {list(ROLES)}, e.g. [\"hr\",\"admin\"]")
 
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / Path(file.filename).name
@@ -57,15 +70,15 @@ async def upload_document(
             report = ingest_file(path, {
                 "title": path.stem, "department": department,
                 "confidentiality": confidentiality, "allowed_roles": roles,
-            })
+            }, store)
         except ValueError as e:
             raise HTTPException(422, str(e))
     return report.__dict__
 
 
 @app.post("/ask")
-def ask(req: AskRequest) -> dict:
+def ask(req: AskRequest, user: User = Depends(current_user), store: VectorStore = Depends(get_store)) -> dict:
     try:
-        return answer_question(req.question, req.top_k).to_dict()
+        return answer_question(req.question, req.top_k, store).to_dict()
     except RuntimeError as e:  # e.g. missing LLM key
         raise HTTPException(500, str(e))
