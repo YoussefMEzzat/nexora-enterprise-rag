@@ -1,6 +1,6 @@
 # Week 3 plan: LangGraph agent
 
-Status: **implemented and tested offline** ([`app/agent.py`](../app/agent.py), [`tests/test_agent.py`](../tests/test_agent.py)) with a scripted fake LLM. Nothing here has run against a real LLM yet. The Week 2 end-to-end eval shares the same API key and free-tier limits, so the agent runs only after that eval finishes.
+Status: **implemented, tested offline** ([`app/agent.py`](../app/agent.py), [`tests/test_agent.py`](../tests/test_agent.py)) **and evaluated end to end** on the large corpus: 86% strict accuracy on answerable questions vs 79% for config F, NOT_FOUND precision 89% vs 67%, multi-part 10/10, 2.2 LLM calls per question, about 2× F's latency. See the README's [Agent vs F](../README.md#agent-vs-f-large-corpus-measured-2026-12-16), including the verifier bug the first run found.
 
 **Changed after calibration.** The first version of this plan let the grader say NOT_FOUND before generating when every reranker score was below τ. The Week 2 scores rule that out (see [Calibrating τ](#calibrating-τ)): correct chunks can score ≈0, so the score now only decides *whether to re-query*. NOT_FOUND comes from the model or the verifier.
 
