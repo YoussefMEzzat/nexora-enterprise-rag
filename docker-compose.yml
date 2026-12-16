@@ -1,10 +1,63 @@
+# docker compose up --build        UI: http://localhost:8501   API: http://localhost:8000/docs
+#
+# The first start downloads the embedding model and reranker (~3 GB, into the `models` volume)
+# and builds the index (into the `data` volume); later starts reuse both.
+# Settings come from .env (LLM key, optional LANGFUSE_* keys); the values below override it.
+x-app: &app
+  image: nexora-rag:latest
+  env_file:
+    - path: .env
+      required: false
+  volumes:
+    - models:/models
+    - data:/data
+
 services:
+  api:
+    <<: *app
+    build: .
+    command: ["api"]
+    environment:
+      HF_HOME: /models
+      QDRANT_URL: ""
+      QDRANT_PATH: /data/qdrant
+      QDRANT_COLLECTION: nexora_docs
+      USERS_FILE: /data/users.json
+      RETRIEVAL_CONFIG: F
+      WARMUP: "1"
+      LANGFUSE_TRACING_ENVIRONMENT: docker
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 15m   # first start: model download + indexing on CPU
+
+  ui:
+    <<: *app
+    command: ["ui"]
+    environment:
+      NEXORA_API_URL: http://api:8000
+      HF_HOME: /models
+    ports:
+      - "8501:8501"
+    depends_on:
+      api:
+        condition: service_healthy
+
+  # Optional Qdrant server with dashboard (http://localhost:6333/dashboard):
+  #   docker compose --profile qdrant up -d qdrant   then set QDRANT_URL=http://qdrant:6333 for the api
   qdrant:
     image: qdrant/qdrant:latest
+    profiles: ["qdrant"]
     ports:
-      - "6333:6333"   # REST + dashboard at http://localhost:6333/dashboard
+      - "6333:6333"
     volumes:
       - qdrant_storage:/qdrant/storage
 
 volumes:
+  models:
+  data:
   qdrant_storage:
