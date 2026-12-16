@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import tempfile
 from pathlib import Path
+from typing import Literal
 
 from fastapi import Depends, FastAPI, File, Form, HTTPException, UploadFile
 from pydantic import BaseModel, Field
@@ -25,6 +26,8 @@ app = FastAPI(title="Nexora Enterprise RAG", version="0.3.0 (week 3)")
 class AskRequest(BaseModel):
     question: str = Field(..., min_length=2, examples=["كام يوم إجازة سنوية ليا لو عندي 3 سنين خبرة؟"])
     top_k: int | None = Field(None, ge=1, le=20)
+    # rag: one retrieval + one LLM call. agent: LangGraph agent (split, re-query, verify), 2-4 LLM calls
+    mode: Literal["rag", "agent"] = "rag"
 
 
 def get_store() -> VectorStore:
@@ -79,7 +82,11 @@ async def upload_document(
 
 @app.post("/ask")
 def ask(req: AskRequest, user: User = Depends(current_user), store: VectorStore = Depends(get_store)) -> dict:
+    access = AccessScope.for_user(user)
     try:
-        return answer_question(req.question, req.top_k, store, access=AccessScope.for_user(user)).to_dict()
+        if req.mode == "agent":
+            from app.agent import run_agent  # langgraph is only imported when the agent is used
+            return run_agent(req.question, access=access, store=store, top_k=req.top_k).to_dict()
+        return answer_question(req.question, req.top_k, store, access=access).to_dict()
     except RuntimeError as e:  # e.g. missing LLM key
         raise HTTPException(500, str(e))

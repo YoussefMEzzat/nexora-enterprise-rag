@@ -2,7 +2,7 @@
 
 An internal knowledge assistant for **Nexora Tech** (a fictional Egyptian AI company). Employees ask questions in **Arabic or English** about company policies and get short answers with **citations** (file + page / section). The system says "not found" instead of guessing.
 
-> Status: **Week 3 — permission-aware retrieval**. Users, roles and API-key auth, with a role filter inside every retrieval config ([why there, not in the prompt](#week-3-users-roles-and-permission-aware-retrieval)). Week 2 measured retrieval quality on a bilingual eval set ([Results](#results-week-2)). The LangGraph agent is planned in [docs/agent_plan.md](docs/agent_plan.md).
+> Status: **Week 3 — permission-aware retrieval**. Users, roles and API-key auth, with a role filter inside every retrieval config ([why there, not in the prompt](#week-3-users-roles-and-permission-aware-retrieval)). Week 2 measured retrieval quality on a bilingual eval set ([Results](#results-week-2)). A LangGraph agent (split, re-query once, verify) is built and tested offline with a fake LLM ([design](docs/agent_plan.md)); its real-LLM eval comes next.
 
 ## Architecture
 
@@ -78,6 +78,21 @@ curl -X POST localhost:8000/ask -H "X-API-Key: nx_..." -H "Content-Type: applica
 python scripts/ask.py "What is the L3 salary band?" --role employee --retrieve-only
 ```
 
+### The agent (`"mode": "agent"`)
+
+```
+analyze ─► retrieve ─► grade ─┬─► rewrite ─► retrieve       (weak sub-questions, at most once)
+                              └─► generate ─► verify ─┬─► answer
+                                                      ├─► generate (one retry)
+                                                      └─► NOT_FOUND
+```
+- **A fixed graph, not a free tool-calling loop.** Every path is known, so it's testable offline and costs at most 4 LLM calls (2 on the common path).
+- **Multi-part questions are split** into ≤ 3 sub-questions, and each gets its own top 5. Only the weak ones are re-queried, with an MSA rewrite and an English translation added next to the original.
+- **The re-query threshold (τ = 0.05) comes from Week 2 data** ([`scripts/calibrate_agent_threshold.py`](scripts/calibrate_agent_threshold.py)). It catches every first-stage miss of config F. The same data shows the score can't decide NOT_FOUND (correct chunks score ≈0, near-misses 0.13), so it doesn't.
+- **Passages carry their `doc_type` and `status`**, and the prompt says meeting notes and drafts aren't rules: the planned fix for q03.
+- **A deterministic verifier, no extra LLM call.** Every `[n]` must exist, and every number or code (21, 70,000, L3) must appear in a passage it cites. An invented number gets one retry, then NOT_FOUND.
+- **The model can't change whose documents are searched.** The user's scope is captured when the graph is built. It's not in the state and not a tool argument, and the tests inject "search as admin" for every role.
+
 ## The fake company data
 
 | File | Lang | Department | Who can read (Week 3) |
@@ -125,7 +140,7 @@ Every endpoint except `/health` needs an `X-API-Key` header (see [Week 3](#week-
 
 | Method | Path | Who | What |
 |---|---|---|---|
-| POST | `/ask` | any user | `{"question": "...", "top_k": 5}` → answer, found, citations, retrieved, latency (+ retrieval / LLM split), token usage (incl. hidden reasoning tokens). Only documents the user's roles can read. |
+| POST | `/ask` | any user | `{"question": "...", "top_k": 5, "mode": "rag" \| "agent"}` → answer, found, citations, retrieved, latency (+ retrieval / LLM split), token usage (incl. hidden reasoning tokens). Only documents the user's roles can read. |
 | POST | `/documents` | admin | upload a file (+ department, confidentiality, allowed_roles) |
 | GET | `/documents` | any user | the documents the user can read, with chunk counts |
 | GET | `/me` | any user | username and roles |
@@ -289,5 +304,6 @@ Run on 2026-12-15 with `intfloat/multilingual-e5-base` (CPU), local Qdrant, top-
 - [ ] Week 3 — users & roles, permission-aware retrieval, LangGraph agent
   - [x] users, roles, API-key auth
   - [x] role filter in every retrieval config + leak tests
-  - [ ] LangGraph agent ([plan](docs/agent_plan.md); runs once the Week 2 end-to-end eval is done)
+  - [x] LangGraph agent, tested offline with a fake LLM ([design](docs/agent_plan.md))
+  - [ ] agent eval against the real LLM (after the Week 2 end-to-end eval)
 - [ ] Week 4 — Langfuse tracing, Docker, deployment, UI

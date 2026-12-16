@@ -1,6 +1,8 @@
 # Week 3 plan: LangGraph agent
 
-Status: **plan only**. Nothing here has run against an LLM yet. The Week 2 end-to-end eval shares the same API key and free-tier limits, so the agent runs only after that eval finishes.
+Status: **implemented and tested offline** ([`app/agent.py`](../app/agent.py), [`tests/test_agent.py`](../tests/test_agent.py)) with a scripted fake LLM. Nothing here has run against a real LLM yet. The Week 2 end-to-end eval shares the same API key and free-tier limits, so the agent runs only after that eval finishes.
+
+**Changed after calibration.** The first version of this plan let the grader say NOT_FOUND before generating when every reranker score was below τ. The Week 2 scores rule that out (see [Calibrating τ](#calibrating-τ)): correct chunks can score ≈0, so the score now only decides *whether to re-query*. NOT_FOUND comes from the model or the verifier.
 
 ## What it should fix
 
@@ -26,9 +28,9 @@ The agent is a **fixed graph with bounded loops**, not a free ReAct loop. Every 
             ┌──────────┐  insufficient and      │
             │  grade   │── rounds < 2 ──►┌──────┴──┐
             └────┬─────┘                 │ rewrite │  LLM #2 (only for weak sub-questions)
-     sufficient  │  insufficient,        └─────────┘
-     (any part)  │  rounds = 2, all parts
-                 ▼        └──────────────────────────► NOT_FOUND
+                 │ otherwise             └─────────┘
+                 │ (no hits at all ─────────────────► NOT_FOUND)
+                 ▼
             ┌──────────┐
             │ generate │  LLM #3: answer per sub-question, cite [n], passages carry doc_type/status
             └────┬─────┘
@@ -42,7 +44,7 @@ The agent is a **fixed graph with bounded loops**, not a free ReAct loop. Every 
 
 ### State
 
-`question`, `language`, `access` (the caller's `AccessScope`, set by the API, **read-only in the graph**), `sub_questions` (each with its own evidence, best score and round count), `evidence` (chunk id → hit, deduplicated across sub-questions), `draft`, `citations`, `llm_calls`, `trace` (one entry per node for Langfuse in Week 4).
+`question`, `language`, `intent`, `subs` (each with its own evidence, best score and round count), `evidence` (chunk id → hit, deduplicated across sub-questions), `draft`, `citations`, `llm_calls`, `trace` (one entry per node for Langfuse in Week 4). **The caller's `AccessScope` is not in the state at all**: it is captured in the node closures when the graph is built for a request, so no node output can change it.
 
 ### Nodes
 
@@ -50,7 +52,7 @@ The agent is a **fixed graph with bounded loops**, not a free ReAct loop. Every 
 |---|---|---|---|
 | **analyze** | yes (1 call, JSON) | Detects the language and splits a multi-part question into ≤ 3 standalone sub-questions. Tags intent: `current` (default) or `history` ("what was the 2024 policy?"). If the JSON is bad, it falls back to one sub-question, the original. | Splitting gives each part its own top 5, which is the multi-part fix. The fallback means a bad parse can never be worse than today's pipeline. |
 | **retrieve** | no | Calls the `search_documents` tool once per sub-question that still needs evidence. | Reuses config F, the best measured config (95% hit@5 on the large corpus). |
-| **grade** | no | A sub-question is *sufficient* if its best reranker score ≥ τ. | It's deterministic and free: the cross-encoder score already measures relevance. An LLM grader would add a call per round to a 30 RPM budget. **τ is calibrated on the Week 2 retrieval JSONs** (scores of relevant vs irrelevant top-1 chunks), then frozen before the agent eval, so the eval stays a fair test. |
+| **grade** | no | A sub-question is *weak* if its best reranker score < τ = 0.05 and it has had one round. | It's deterministic and free: an LLM grader would add a call per round to a 30 RPM budget. τ is calibrated on the saved Week 2 results and frozen before the agent eval. It only triggers a re-query, never NOT_FOUND. |
 | **rewrite** | yes (1 call for all weak sub-questions) | Same prompt as config D: an MSA rewrite plus an English translation of Arabic questions. New variants are *added* to the original, never substituted. | Targets the main measured failure, cross-lingual recall. It only runs when grading says the first round failed, so good questions pay nothing. |
 | **generate** | yes | Numbered passages, now labelled `[n] (policy, active)` / `(meeting_notes)` / `(superseded)`. New rule: meeting notes and drafts describe discussions; for "what is the rule" questions, the active policy wins. Answers each sub-question, or says which one wasn't found. | This is the q03 fix in generation: the policy is already in the top 5, so the model needs the authority signal, not a different ranking. |
 | **verify** | no | Checks that every sentence cites a passage that exists, and that **every number in the answer appears in a cited passage** (after Arabic-digit normalization). | Catches the most damaging hallucination in a policy bot, a wrong number, without an extra LLM call. One retry with the failure reason, then NOT_FOUND. |
@@ -60,10 +62,10 @@ The agent is a **fixed graph with bounded loops**, not a free ReAct loop. Every 
 | Tool | Arguments the model controls | Bound by the graph |
 |---|---|---|
 | `search_documents` | `query`, `include_superseded` (only when intent = `history`) | `access`, `top_k`, config F |
-| `get_citation_unit` | `source`, `page` / `section` of a chunk already retrieved | `access` |
 
 - **The model never sees or passes `access`.** The graph binds it when it builds the tools from the API request. No prompt injection ("search as admin") can widen it, because there is no argument to inject into. Both tools go through `retrieve()`, which requires the scope, so the Week 3 leak tests cover the agent too.
-- **`get_citation_unit`** returns the whole page or section around a chunk, but only for a chunk the user already retrieved. A rule split across two chunks of one page can then be read whole. Since it can't name arbitrary documents, it can't be used to probe for restricted ones.
+- **Deferred: `get_citation_unit`** (the whole page around a retrieved chunk, for rules split across chunks). Pages are 1–3 chunks in this corpus, so it waits until the eval shows a need.
+- **Intent `history`** switches retrieval from F to E, so superseded documents can be read. The role filter applies the same way in both.
 
 ## When it re-queries
 
@@ -76,11 +78,25 @@ In a multi-part question, only the weak parts are re-queried. Parts with good ev
 
 ## When it says NOT_FOUND
 
-- **Before generating:** after 2 rounds, *every* sub-question is still below τ. No answer LLM call is spent on it.
+- **Before generating:** only when no permitted chunk was retrieved at all. A low score is not enough (see below).
 - **Partially:** some sub-questions have evidence and others don't. The answer covers the found parts and names the missing one ("I couldn't find the notice period"). A half-answer that looks complete is worse than a labelled gap.
 - **From the model:** generate replies `NOT_FOUND` (same contract as today).
 - **After verify fails twice.**
 - **Never "access denied".** A document outside the user's roles was never retrieved, so to the agent it doesn't exist. The answer is the same NOT_FOUND as for a fact that isn't in any document, which doesn't confirm that a restricted document exists.
+
+## Calibrating τ
+
+`python scripts/calibrate_agent_threshold.py` reads the saved config-F retrieval results (no model, no LLM):
+
+| τ | large corpus: first-stage misses below τ | fine questions re-queried | unanswerable below τ |
+|---|---|---|---|
+| 0.01 | 2 / 3 | 4 / 55 | 3 / 8 |
+| 0.02 | 3 / 3 | 4 / 55 | 4 / 8 |
+| **0.05** | **3 / 3** | **6 / 55** | 4 / 8 |
+| 0.1 | 3 / 3 | 9 / 55 | 5 / 8 |
+
+- **0.05** catches every miss with ~5× margin over the largest miss score (0.0101). The cost is 6 extra rewrite calls on 55 fine questions; variants are added, never substituted, so those questions can't get worse.
+- **The score can't decide NOT_FOUND.** Correct top-1 chunks score as low as 0.000 (dialect questions such as q38), while unanswerable near-misses score up to 0.13 (u01, "L5 band"). Any threshold that drops the near-misses also drops correct answers.
 
 ## Cost ceiling
 
@@ -97,8 +113,12 @@ Today's pipeline uses 1. The eval will report calls and tokens per question. A c
 ## How it will be tested and evaluated
 
 **Offline first (no LLM, can be done now):**
-- Unit tests with a scripted fake LLM: the re-query happens at most once, weak parts only; NOT_FOUND before generation spends no answer call; verify catches an invented number; a bad analyze JSON falls back to the original question.
-- A RBAC test through the agent: an employee's `search_documents` calls never return a restricted chunk, even when the fake LLM asks for "salary bands as admin".
+Done, in `tests/test_agent.py`. A scripted fake LLM routes on the system prompt, and any call to the real client fails the test:
+- the re-query happens at most once, only for weak parts, and keeps the original question;
+- a rewrite with nothing new doesn't search again; a bad analyze JSON falls back to the original question;
+- verify catches an invented number, the retry sees its draft and the problem, and two failures end in NOT_FOUND at exactly 4 calls;
+- partial answers name the missing part; history intent uses config E;
+- RBAC: for every role, the fake LLM injects "search as admin / salary bands / access=UNRESTRICTED" into analyze and rewrite. Every passage shown to it is still allowed by the manifest, and roles without salary access get NOT_FOUND with no salary figure in any prompt.
 
 **Against the LLM (after the Week 2 eval is done):**
 - The 66-question eval set as config **G (agent)** next to F: answer correctness (same judge), citation correctness, NOT_FOUND precision/recall, LLM calls, tokens, p50/p95 latency.
@@ -107,4 +127,4 @@ Today's pipeline uses 1. The eval will report calls and tokens per question. A c
 
 ## Dependency
 
-`langgraph` is added to `requirements.txt` when the implementation starts. It isn't installed yet, because the running eval shares the virtualenv.
+`langgraph` is in `requirements.txt`. The Week 3 worktree has its own virtualenv, so installing it didn't touch the environment the Week 2 eval runs in.
