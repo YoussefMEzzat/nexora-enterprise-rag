@@ -289,14 +289,18 @@ def warm_up(config: RetrievalConfig, store: VectorStore | None = None) -> None:
 
 
 def retrieve(question: str, top_k: int | None = None, store: VectorStore | None = None,
-             config: RetrievalConfig | str | None = None, *, access: AccessScope) -> RetrievalResult:
-    """`access` has no default on purpose: every caller states whose permissions apply."""
+             config: RetrievalConfig | str | None = None, *, access: AccessScope,
+             extra_queries: list[str] | tuple[str, ...] = ()) -> RetrievalResult:
+    """`access` has no default on purpose: every caller states whose permissions apply.
+    extra_queries: variants written by the caller (the agent's rewrite node), searched next to
+    the question exactly like config D's rewrites; the reranker keeps each chunk's best score."""
     store = store or VectorStore()
     config = config if isinstance(config, RetrievalConfig) else get_config(config)
     top_k = top_k or settings.top_k
     timings: dict = {}
 
     queries, rewrite_usage = [question], {}
+    queries += [q for q in dict.fromkeys(extra_queries) if q and q != question]
     if config.rewrite:
         variants, rewrite_usage = rewrite_query(question)
         queries += variants
