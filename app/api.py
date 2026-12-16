@@ -12,6 +12,7 @@ from pathlib import Path
 from fastapi import Depends, FastAPI, File, Form, HTTPException, UploadFile
 from pydantic import BaseModel, Field
 
+from app.access import AccessScope
 from app.auth import ROLES, User, current_user, require_admin, validate_roles
 from app.ingest import ingest_file
 from app.loaders import SUPPORTED_EXTENSIONS
@@ -43,7 +44,7 @@ def me(user: User = Depends(current_user)) -> dict:
 
 @app.get("/documents")
 def documents(user: User = Depends(current_user), store: VectorStore = Depends(get_store)) -> list[dict]:
-    return store.list_documents()
+    return store.list_documents(AccessScope.for_user(user).allows)
 
 
 @app.post("/documents")
@@ -79,6 +80,6 @@ async def upload_document(
 @app.post("/ask")
 def ask(req: AskRequest, user: User = Depends(current_user), store: VectorStore = Depends(get_store)) -> dict:
     try:
-        return answer_question(req.question, req.top_k, store).to_dict()
+        return answer_question(req.question, req.top_k, store, access=AccessScope.for_user(user)).to_dict()
     except RuntimeError as e:  # e.g. missing LLM key
         raise HTTPException(500, str(e))

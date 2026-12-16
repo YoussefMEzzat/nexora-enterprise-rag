@@ -18,6 +18,7 @@ from qdrant_client import QdrantClient  # noqa: E402
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
+from app.access import UNRESTRICTED  # noqa: E402
 from app import rag  # noqa: E402
 from app.arabic import detect_language, normalize_arabic  # noqa: E402
 from app.chunking import chunk_document, split_text  # noqa: E402
@@ -80,22 +81,22 @@ def test_reingest_does_not_duplicate(store):
 
 
 def test_retrieval_finds_the_right_document(store):
-    hits = rag.retrieve("annual leave working days experience", top_k=3, store=store)
+    hits = rag.retrieve("annual leave working days experience", top_k=3, store=store, access=UNRESTRICTED)
     assert hits[0].payload["source"] == "hr_policy_en.pdf"
-    hits = rag.retrieve("بدل التعلم السنوي للدورات", top_k=3, store=store)
+    hits = rag.retrieve("بدل التعلم السنوي للدورات", top_k=3, store=store, access=UNRESTRICTED)
     assert hits[0].payload["source"] == "incentives_policy_ar.docx"
 
 
 def test_answer_maps_citations(store, monkeypatch):
     monkeypatch.setattr(rag, "chat", lambda messages, **kwargs: ("You get 21 working days [1].", {"model": "fake"}))
-    ans = rag.answer_question("How many annual leave days?", top_k=3, store=store)
+    ans = rag.answer_question("How many annual leave days?", top_k=3, store=store, access=UNRESTRICTED)
     assert ans.found and ans.citations[0].number == 1
     assert ans.citations[0].source == ans.retrieved[0].source
 
 
 def test_not_found_is_handled(store, monkeypatch):
     monkeypatch.setattr(rag, "chat", lambda messages, **kwargs: ("NOT_FOUND", {"model": "fake"}))
-    ans = rag.answer_question("ما هي عاصمة فرنسا؟", top_k=3, store=store)
+    ans = rag.answer_question("ما هي عاصمة فرنسا؟", top_k=3, store=store, access=UNRESTRICTED)
     assert not ans.found and ans.citations == [] and ans.answer == rag.NOT_FOUND["ar"]
 
 

@@ -32,6 +32,7 @@ from app.evaluation import (  # noqa: E402
     VERDICT_SCORE, EvalItem, all_targets_at_k, hit_at_k, judge_answer, load_eval_set, mean,
     not_found_scores, percentile, reciprocal_rank, relevant_flags,
 )
+from app.access import UNRESTRICTED  # noqa: E402
 from app.rag import answer_question  # noqa: E402
 from app.retrieval import get_config, retrieve, warm_up  # noqa: E402
 from app.vectorstore import VectorStore  # noqa: E402
@@ -57,14 +58,15 @@ def evaluate_item(item: EvalItem, config, effort: str | None, retrieval_only: bo
                  "expected": [{"source": s, "page_or_section": p} for s, p in item.targets]}
 
     if retrieval_only:
-        result = retrieve(item.question, top_k, store, config)
+        # The eval set covers every document (incl. salary bands), so it runs without role limits
+        result = retrieve(item.question, top_k, store, config, access=UNRESTRICTED)
         retrieved = [{"source": h.payload.get("source"), "page": h.payload.get("page"),
                       "section": h.payload.get("section"), "score": round(h.score, 4)} for h in result.hits]
         row.update(queries=result.queries, timings={**result.timings,
                    "retrieval_ms": result.timings.get("search_ms", 0) + result.timings.get("rerank_ms", 0)},
                    tokens=add_usage({}, result.rewrite_usage))
     else:
-        ans = answer_question(item.question, top_k, store, config, reasoning_effort=effort)
+        ans = answer_question(item.question, top_k, store, config, reasoning_effort=effort, access=UNRESTRICTED)
         retrieved = [{"source": c.source, "page": c.page, "section": c.section, "score": c.score}
                      for c in ans.retrieved]
         row.update(queries=ans.queries, timings=ans.timings, latency_ms=ans.latency_ms,

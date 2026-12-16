@@ -9,6 +9,7 @@ from __future__ import annotations
 import re
 from dataclasses import asdict, dataclass, field
 
+from app.access import AccessScope
 from app.arabic import detect_language
 from app.config import settings
 from app.llm import chat
@@ -96,21 +97,23 @@ def cited_numbers(answer: str, max_number: int) -> list[int]:
 
 
 def retrieve(question: str, top_k: int | None = None, store: VectorStore | None = None,
-             config: RetrievalConfig | str | None = None) -> list[SearchHit]:
-    return retrieve_detailed(question, top_k, store, config).hits
+             config: RetrievalConfig | str | None = None, *, access: AccessScope) -> list[SearchHit]:
+    return retrieve_detailed(question, top_k, store, config, access=access).hits
 
 
 def answer_question(question: str, top_k: int | None = None, store: VectorStore | None = None,
                     config: RetrievalConfig | str | None = None,
-                    reasoning_effort: str | None = None) -> Answer:
-    """reasoning_effort overrides LLM_REASONING_EFFORT for this call (used by the eval)."""
+                    reasoning_effort: str | None = None, *, access: AccessScope) -> Answer:
+    """reasoning_effort overrides LLM_REASONING_EFFORT for this call (used by the eval).
+    access: whose permissions apply. Only chunks inside it can reach the prompt, so a
+    question about a document the caller can't read gets NOT_FOUND like any unknown fact."""
     config = config if isinstance(config, RetrievalConfig) else get_config(config)
     store = store or VectorStore()
     # Load models and indexes before timing: the one-time load (~9 s embedder, more for
     # the reranker) is a startup cost, not per-question latency, and would distort p50/p95.
     warm_up(config, store)
     language = detect_language(question)
-    result = retrieve_detailed(question, top_k, store, config)
+    result = retrieve_detailed(question, top_k, store, config, access=access)
     hits = result.hits
     retrieved = [_citation(i, h) for i, h in enumerate(hits, start=1)]
     timings = {
