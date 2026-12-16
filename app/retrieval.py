@@ -7,8 +7,8 @@
                     rewrite + English translation of Arabic questions)
   E  lang-balanced  first stage per language: top 10 Arabic + top 10 English chunks
                     (hybrid, filtered on the language payload), then rerank
-  F  E+authority    E without superseded documents, plus a small relative post-rerank
-                    boost (x1.1) for active official policies
+  F  E+authority    E without superseded or draft documents (AUTHORITY_EXCLUDED_STATUSES), plus a
+                    small relative post-rerank boost (x1.1) for active official policies
 
 Everything that turns text into BM25 tokens goes through the same Arabic
 normalization as the embedder, so "إجازة" / "اجازه" / "الإجازة" match.
@@ -215,7 +215,7 @@ class RetrievalConfig:
     rerank: bool = False
     rewrite: bool = False
     lang_balanced: bool = False  # E: separate top-k per language before reranking
-    authority: bool = False      # F: drop superseded docs, boost active policies after reranking
+    authority: bool = False      # F: drop superseded/draft docs, boost active policies after reranking
 
 
 CONFIGS = {
@@ -230,24 +230,26 @@ CONFIGS = {
 LANGUAGES = ("ar", "en")
 
 
-def _is_superseded(payload: dict) -> bool:
-    return payload.get("status") == "superseded"
+def _is_excluded_status(payload: dict) -> bool:
+    """Superseded and draft documents are not current rules (F). Week 2's F dropped only superseded
+    ones, and q41 then quoted the not-approved 2027 travel draft as the hotel limit."""
+    return payload.get("status") in settings.authority_excluded_statuses
 
 
-def _qdrant_filter(language: str | None, exclude_superseded: bool, access: AccessScope) -> models.Filter | None:
+def _qdrant_filter(language: str | None, exclude_statuses: bool, access: AccessScope) -> models.Filter | None:
     must = [models.FieldCondition(key="language", match=models.MatchValue(value=language))] if language else []
     if (role_condition := access.condition()) is not None:
         must.append(role_condition)
-    must_not = ([models.FieldCondition(key="status", match=models.MatchValue(value="superseded"))]
-                if exclude_superseded else [])
+    must_not = ([models.FieldCondition(key="status", match=models.MatchAny(any=list(settings.authority_excluded_statuses)))]
+                if exclude_statuses and settings.authority_excluded_statuses else [])
     return models.Filter(must=must, must_not=must_not) if (must or must_not) else None
 
 
-def _payload_filter(language: str | None, exclude_superseded: bool, access: AccessScope) -> Callable[[dict], bool]:
+def _payload_filter(language: str | None, exclude_statuses: bool, access: AccessScope) -> Callable[[dict], bool]:
     """The same rules as _qdrant_filter, for BM25. Built side by side so the two can't drift."""
     def where(p: dict) -> bool:
         return ((language is None or p.get("language") == language)
-                and not (exclude_superseded and _is_superseded(p))
+                and not (exclude_statuses and _is_excluded_status(p))
                 and access.allows(p))
     return where
 

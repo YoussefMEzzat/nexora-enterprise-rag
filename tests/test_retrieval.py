@@ -149,3 +149,17 @@ def test_authority_boost_cannot_lift_policies_when_reranker_is_unsure(large_stor
     _capture_rerank(monkeypatch, {"guide": 0.0003, "*": 0.0001})  # every other doc_type, policies included
     hits = retrieve("الغدا ببلاش أنهي أيام؟", 5, large_store, CONFIGS["F"], access=UNRESTRICTED).hits
     assert hits[0].payload["doc_type"] == "guide"
+
+
+def test_authority_config_drops_draft_documents(large_store, monkeypatch):
+    """Regression (q41, F on the large corpus): the answer quoted the not-approved 2027 travel draft's
+    4,500 EGP hotel limit. F must keep drafts out of the pool, like superseded documents."""
+    seen = _capture_rerank(monkeypatch)
+    for question in ("How many remote days per week can I work, and what is the hotel limit for domestic travel?",
+                     "2027 travel policy draft hotel limit per night domestic"):
+        seen.clear()
+        retrieve(question, 5, large_store, CONFIGS["F"], access=UNRESTRICTED)
+        assert seen and not any(h.payload.get("status") in ("draft", "superseded") for h in seen), question
+    seen.clear()
+    retrieve("2027 travel policy draft hotel limit per night domestic", 5, large_store, CONFIGS["E"], access=UNRESTRICTED)
+    assert any(h.payload.get("status") == "draft" for h in seen)  # the draft is retrievable without F's filter

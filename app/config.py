@@ -43,6 +43,9 @@ class Settings:
     # F: an active official policy's reranker score is multiplied by (1 + this). 0.1 was fixed
     # up front, not tuned on the eval set, so the eval stays a fair test of it.
     authority_boost: float = float(os.getenv("AUTHORITY_BOOST", "0.1"))
+    # F: document statuses left out of retrieval entirely (drafts are not approved rules either)
+    authority_excluded_statuses: tuple[str, ...] = tuple(
+        s.strip() for s in os.getenv("AUTHORITY_EXCLUDED_STATUSES", "superseded,draft").split(",") if s.strip())
     reranker_model: str = os.getenv("RERANKER_MODEL", "BAAI/bge-reranker-v2-m3")
 
     # Agent (Week 3). tau: re-query a sub-question whose best reranker score is below it. 0.05 catches
