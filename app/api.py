@@ -15,6 +15,7 @@ from typing import Literal
 from fastapi import Depends, FastAPI, File, Form, HTTPException, UploadFile
 from pydantic import BaseModel, Field
 
+from app import tracing
 from app.access import AccessScope
 from app.auth import ROLES, User, current_user, require_admin, validate_roles
 from app.ingest import ingest_file
@@ -32,6 +33,7 @@ async def lifespan(_: FastAPI):
         from app.retrieval import get_config, warm_up
         warm_up(get_config(), VectorStore())
     yield
+    tracing.flush()  # Langfuse sends in the background; don't drop the last traces on shutdown
 
 
 app = FastAPI(title="Nexora Enterprise RAG", version="0.4.0 (week 4)", lifespan=lifespan)
@@ -97,10 +99,20 @@ async def upload_document(
 @app.post("/ask")
 def ask(req: AskRequest, user: User = Depends(current_user), store: VectorStore = Depends(get_store)) -> dict:
     access = AccessScope.for_user(user)
-    try:
-        if req.mode == "agent":
-            from app.agent import run_agent  # langgraph is only imported when the agent is used
-            return run_agent(req.question, access=access, store=store, top_k=req.top_k).to_dict()
-        return answer_question(req.question, req.top_k, store, access=access).to_dict()
-    except RuntimeError as e:  # e.g. missing LLM key
-        raise HTTPException(500, str(e))
+    with tracing.question_trace(req.question, user=user.username, roles=user.roles, mode=req.mode) as trace:
+        try:
+            if req.mode == "agent":
+                from app.agent import run_agent  # langgraph is only imported when the agent is used
+                result = run_agent(req.question, access=access, store=store, top_k=req.top_k).to_dict()
+            else:
+                result = answer_question(req.question, req.top_k, store, access=access).to_dict()
+        except RuntimeError as e:  # e.g. missing LLM key
+            raise HTTPException(500, str(e))
+        usage = result.get("usage") or {}
+        trace.update(output=tracing.content({"answer": result["answer"]}), metadata={
+            "found": result["found"], "latency_ms": result["latency_ms"], "timings_ms": result.get("timings"),
+            "llm_calls": result.get("llm_calls", 1 if usage.get("total_tokens") else 0),
+            "total_tokens": usage.get("total_tokens"), "cited": [c["source"] for c in result["citations"]],
+        })
+        result["trace_id"] = tracing.current_trace_id()
+    return result

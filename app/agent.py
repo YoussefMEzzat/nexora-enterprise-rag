@@ -23,6 +23,7 @@ from typing import Callable, TypedDict
 
 from langgraph.graph import END, START, StateGraph
 
+from app import tracing
 from app.access import AccessScope
 from app.arabic import detect_language, normalize_arabic
 from app.config import settings
@@ -223,7 +224,7 @@ def build_agent(access: AccessScope, store: VectorStore | None = None, llm: LLM 
         calls = state.get("llm_calls", 0)
         if calls >= MAX_LLM_CALLS:
             raise LLMBudgetExceeded(f"{purpose}: would exceed {MAX_LLM_CALLS} LLM calls")
-        text, usage = llm(messages, **kwargs)
+        text, usage = llm(messages, trace_name=purpose, **kwargs)
         state["llm_calls"] = calls + 1
         state["usage"] = state.get("usage", []) + [{**usage, "purpose": purpose}]
         return text or ""
@@ -232,7 +233,9 @@ def build_agent(access: AccessScope, store: VectorStore | None = None, llm: LLM 
         def node(state: AgentState) -> dict:
             started = time.perf_counter()
             work = dict(state)  # call_llm updates counters on this copy
-            update = fn(work)
+            with tracing.span(f"agent.{name}", as_type="span") as obs:
+                update = fn(work)
+                obs.update(output=tracing.content(update.get("_trace")))
             for key in ("llm_calls", "usage"):
                 if key in work and work[key] != state.get(key):
                     update[key] = work[key]

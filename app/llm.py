@@ -29,6 +29,7 @@ from pathlib import Path
 import openai
 from openai import OpenAI
 
+from app import tracing
 from app.config import settings
 
 
@@ -247,8 +248,11 @@ def strip_thoughts(text: str) -> str:
 
 
 def chat(messages: list[dict], temperature: float | None = None,
-         reasoning_effort: str | None = None, model: str | None = None) -> tuple[str, dict]:
+         reasoning_effort: str | None = None, model: str | None = None,
+         trace_name: str = "llm") -> tuple[str, dict]:
     """Send one chat request; returns (text, usage).
+
+    trace_name names the Langfuse generation (answer, rewrite, analyze ...) when tracing is on.
 
     reasoning_effort is only sent when given: non-reasoning models (e.g. Llama on Groq)
     reject the parameter, so leaving it out keeps every provider working.
@@ -259,6 +263,15 @@ def chat(messages: list[dict], temperature: float | None = None,
     request = {"model": model, "base_url": settings.llm_base_url, "messages": messages,
                "temperature": temperature, "reasoning_effort": reasoning_effort}
 
+    with tracing.generation(trace_name, model=model, messages=messages,
+                            parameters={"temperature": temperature, "reasoning_effort": reasoning_effort}) as gen:
+        text, info = _chat(request, messages, temperature, reasoning_effort, model)
+        tracing.record_generation(gen, text, info)
+    return text, info
+
+
+def _chat(request: dict, messages: list[dict], temperature: float, reasoning_effort: str | None,
+          model: str) -> tuple[str, dict]:
     key = LLMCache.key(**request) if _cache is not None else None
     if key and (hit := _cache.get(key)):
         return hit["text"], {**hit["usage"], "cached": True}

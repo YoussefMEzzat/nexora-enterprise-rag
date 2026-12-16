@@ -29,6 +29,7 @@ from typing import Callable
 
 from qdrant_client import models
 
+from app import tracing
 from app.access import AccessScope
 from app.arabic import normalize_for_embedding
 from app.config import settings
@@ -192,7 +193,7 @@ def rewrite_query(question: str) -> tuple[list[str], dict]:
 
     text, usage = chat(
         [{"role": "system", "content": REWRITE_PROMPT}, {"role": "user", "content": question}],
-        temperature=0.0, reasoning_effort=settings.llm_reasoning_effort,
+        temperature=0.0, reasoning_effort=settings.llm_reasoning_effort, trace_name="rewrite",
     )
     try:
         data = _parse_json_object(text)
@@ -308,6 +309,17 @@ def retrieve(question: str, top_k: int | None = None, store: VectorStore | None 
         queries += variants
         timings["rewrite_ms"] = rewrite_usage.get("latency_ms", 0)
 
+    # Roles go in the metadata (so a trace shows whose filter applied), never chunk text
+    scope = "unrestricted" if access.unrestricted else ",".join(sorted(access.roles))
+    with tracing.span("retrieve", as_type="retriever", input={"queries": queries},
+                      metadata={"config": config.name, "top_k": top_k, "access": scope}) as obs:
+        result = _retrieve(queries, top_k, store, config, access, timings)
+        obs.update(output=tracing.hits_summary(result), metadata={"timings_ms": dict(timings)})
+    return RetrievalResult(hits=result, queries=queries, timings=timings, rewrite_usage=rewrite_usage)
+
+
+def _retrieve(queries: list[str], top_k: int, store: VectorStore, config: RetrievalConfig,
+              access: AccessScope, timings: dict) -> list[SearchHit]:
     started = time.perf_counter()
     # Without fusion or reranking there is nothing to re-order, so A fetches exactly top_k
     depth = settings.candidate_k if (config.hybrid or config.rerank or len(queries) > 1) else top_k
@@ -350,12 +362,16 @@ def retrieve(question: str, top_k: int | None = None, store: VectorStore | None 
 
     if config.rerank:
         started = time.perf_counter()
-        hits = rerank(queries, candidates, None if config.authority else top_k)
-        if config.authority:
-            hits = sorted((SearchHit(score=round(h.score * authority_multiplier(h), 4), text=h.text, payload=h.payload,
-                                     id=h.id) for h in hits), key=lambda h: h.score, reverse=True)[:top_k]
+        with tracing.span("rerank", metadata={"model": settings.reranker_model, "candidates": len(candidates),
+                                              "authority_boost": config.authority}) as obs:
+            hits = rerank(queries, candidates, None if config.authority else top_k)
+            if config.authority:
+                hits = sorted((SearchHit(score=round(h.score * authority_multiplier(h), 4), text=h.text,
+                                         payload=h.payload, id=h.id) for h in hits),
+                              key=lambda h: h.score, reverse=True)[:top_k]
+            obs.update(output=tracing.hits_summary(hits))
         timings["rerank_ms"] = int((time.perf_counter() - started) * 1000)
     else:
         hits = candidates[:top_k]
     access.check(hits, "final hits")
-    return RetrievalResult(hits=hits, queries=queries, timings=timings, rewrite_usage=rewrite_usage)
+    return hits
