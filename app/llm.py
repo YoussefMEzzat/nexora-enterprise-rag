@@ -97,6 +97,18 @@ def configure(cache_path: Path | None = None, min_interval_s: float | None = Non
 _DAILY_QUOTA = re.compile(r"per.?day|PerDay|daily", re.IGNORECASE)
 
 
+def _error_text(error: Exception) -> str:
+    """The SDK message plus the raw body. Gemini's OpenAI-compatible endpoint wraps its error in
+    a JSON list, which the SDK cannot parse, so str(error) is only "Error code: 429" and the
+    "requests per day" detail is only in the body."""
+    response = getattr(error, "response", None)
+    try:
+        body = response.text if response is not None else ""
+    except Exception:  # noqa: BLE001 - a streamed or closed body
+        body = ""
+    return f"{error} {body}"
+
+
 def _retry_delay(attempt: int, error: Exception) -> float:
     """Retry-After if the server sent one, else 2, 4, 8 ... s (cap 60) plus jitter."""
     response = getattr(error, "response", None)
@@ -136,8 +148,8 @@ def _create(**kwargs):
             return response, int((elapsed + time.perf_counter() - started) * 1000)
         except Exception as error:  # noqa: BLE001 - classified below
             elapsed += time.perf_counter() - started
-            if isinstance(error, openai.RateLimitError) and _DAILY_QUOTA.search(str(error)):
-                raise DailyQuotaExceeded(str(error)[:500]) from error
+            if isinstance(error, openai.RateLimitError) and _DAILY_QUOTA.search(_error_text(error)):
+                raise DailyQuotaExceeded(_error_text(error)[:500]) from error
             if not _is_retryable(error) or attempt == settings.llm_max_retries:
                 raise
             delay = _retry_delay(attempt, error)

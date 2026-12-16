@@ -115,3 +115,17 @@ def test_daily_quota_stops_immediately(monkeypatch):
     with pytest.raises(llm.DailyQuotaExceeded):
         llm.chat([{"role": "user", "content": "x"}], model="m")
     assert completions.calls == 1
+
+
+def test_daily_quota_detected_from_gemini_list_body(monkeypatch):
+    """Gemini wraps the error in a JSON list, so the SDK message is only "Error code: 429";
+    the per-day quota must still be read from the raw body (it cost retries on 2026-12-16)."""
+    import httpx
+    import openai
+    body = ('[{"error": {"code": 429, "message": "Quota exceeded for metric: generate_content_free_tier_requests, '
+            'limit: 20", "details": [{"violations": [{"quotaId": "GenerateRequestsPerDayPerProjectPerModel-FreeTier"}]}]}}]')
+    response = httpx.Response(429, request=httpx.Request("POST", "http://x"), text=body)
+    completions = _fake_client(monkeypatch, [openai.RateLimitError("Error code: 429", response=response, body=None)])
+    with pytest.raises(llm.DailyQuotaExceeded):
+        llm.chat([{"role": "user", "content": "x"}], model="m")
+    assert completions.calls == 1
