@@ -12,8 +12,9 @@ Built for **Nexora Tech**, a fictional Egyptian AI company, over 26 bilingual do
 ## Architecture
 
 ```mermaid
-flowchart LR
+flowchart TB
     subgraph ingest["Ingestion (at container start)"]
+        direction LR
         D["PDF / DOCX<br/>+ manifest.json<br/>(roles, status, doc type)"] --> CH["Chunker<br/>800 chars, never<br/>crosses a page"]
         CH --> EM["multilingual-e5<br/>embeddings"]
         EM --> Q[("Qdrant<br/>vectors + payload")]
