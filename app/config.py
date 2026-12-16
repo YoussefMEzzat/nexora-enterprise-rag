@@ -45,6 +45,14 @@ class Settings:
     authority_boost: float = float(os.getenv("AUTHORITY_BOOST", "0.1"))
     reranker_model: str = os.getenv("RERANKER_MODEL", "BAAI/bge-reranker-v2-m3")
 
+    # Agent (Week 3). tau: re-query a sub-question whose best reranker score is below it. 0.05 catches
+    # every first-stage miss of config F in Week 2 (max miss score 0.0101) and re-queries 6/55 fine
+    # questions; see scripts/calibrate_agent_threshold.py. The score never decides NOT_FOUND.
+    agent_config: str = os.getenv("AGENT_RETRIEVAL_CONFIG", "F").upper()
+    agent_requery_threshold: float = float(os.getenv("AGENT_REQUERY_THRESHOLD", "0.05"))
+    agent_max_rounds: int = int(os.getenv("AGENT_MAX_ROUNDS", "2"))
+    agent_max_subquestions: int = int(os.getenv("AGENT_MAX_SUBQUESTIONS", "3"))
+
     # LLM: any OpenAI-compatible endpoint (OpenAI, Groq, Gemini, Ollama, ...)
     llm_base_url: str | None = os.getenv("LLM_BASE_URL") or None
     llm_api_key: str = os.getenv("LLM_API_KEY", "")
