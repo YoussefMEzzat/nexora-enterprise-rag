@@ -1,7 +1,9 @@
-"""Ingest every document in data/raw into Qdrant.
+"""Ingest every document in data/raw (or other folders) into Qdrant.
 
     python scripts/ingest.py            # add / update
     python scripts/ingest.py --reset    # wipe the collection first
+    # the larger Week 2 benchmark corpus, in its own collection:
+    python scripts/ingest.py --reset --collection nexora_docs_large --dir data/raw data/raw_extended
 """
 from __future__ import annotations
 
@@ -21,17 +23,18 @@ from app.vectorstore import VectorStore  # noqa: E402
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--dir", type=Path, default=settings.raw_data_dir)
+    parser.add_argument("--dir", type=Path, nargs="+", default=[settings.raw_data_dir])
+    parser.add_argument("--collection", default=None, help=f"default: {settings.collection}")
     parser.add_argument("--reset", action="store_true", help="delete the collection before ingesting")
     args = parser.parse_args()
 
-    store = VectorStore()
+    store = VectorStore(collection=args.collection)
     if args.reset:
         store.reset()
         print(f"reset collection '{store.collection}'")
 
     started = time.perf_counter()
-    reports = ingest_directory(args.dir, store)
+    reports = [r for d in args.dir for r in ingest_directory(d, store)]
     print(f"\n{'file':40} {'pages':>5} {'chunks':>6}")
     for r in reports:
         print(f"{r.source:40} {r.pages:>5} {r.chunks:>6}")

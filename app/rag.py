@@ -7,13 +7,13 @@ them and to cite the numbers, then map the cited numbers back to file / page
 from __future__ import annotations
 
 import re
-import time
 from dataclasses import asdict, dataclass, field
 
 from app.arabic import detect_language
 from app.config import settings
-from app.embeddings import get_embedder
 from app.llm import chat
+from app.retrieval import RetrievalConfig, get_config, warm_up
+from app.retrieval import retrieve as retrieve_detailed
 from app.vectorstore import SearchHit, VectorStore
 
 NOT_FOUND = {
@@ -50,7 +50,11 @@ class Answer:
     retrieved: list[Citation]
     latency_ms: int
     usage: dict
-    timings: dict = field(default_factory=dict)  # per stage: retrieval_ms, llm_ms
+    # per stage: rewrite_ms, retrieval_ms (search + rerank), llm_ms; latency_ms is their sum
+    timings: dict = field(default_factory=dict)
+    config: str = "A"
+    queries: list[str] = field(default_factory=list)  # original + rewrites (config D)
+    rewrite_usage: dict = field(default_factory=dict)
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -76,33 +80,45 @@ def cited_numbers(answer: str, max_number: int) -> list[int]:
     return sorted(n for n in nums if 1 <= n <= max_number)
 
 
-def retrieve(question: str, top_k: int | None = None, store: VectorStore | None = None) -> list[SearchHit]:
+def retrieve(question: str, top_k: int | None = None, store: VectorStore | None = None,
+             config: RetrievalConfig | str | None = None) -> list[SearchHit]:
+    return retrieve_detailed(question, top_k, store, config).hits
+
+
+def answer_question(question: str, top_k: int | None = None, store: VectorStore | None = None,
+                    config: RetrievalConfig | str | None = None,
+                    reasoning_effort: str | None = None) -> Answer:
+    """reasoning_effort overrides LLM_REASONING_EFFORT for this call (used by the eval)."""
+    config = config if isinstance(config, RetrievalConfig) else get_config(config)
     store = store or VectorStore()
-    vector = get_embedder().embed_query(question)
-    return store.search(vector, top_k or settings.top_k)
-
-
-def answer_question(question: str, top_k: int | None = None, store: VectorStore | None = None) -> Answer:
-    # Load the embedding model before the clock starts: the one-time load (~9 s on CPU)
-    # is a startup cost, not per-question latency, and would distort p50/p95.
-    get_embedder()
-    started = time.perf_counter()
+    # Load models and indexes before timing: the one-time load (~9 s embedder, more for
+    # the reranker) is a startup cost, not per-question latency, and would distort p50/p95.
+    warm_up(config, store)
     language = detect_language(question)
-    hits = retrieve(question, top_k, store)
+    result = retrieve_detailed(question, top_k, store, config)
+    hits = result.hits
     retrieved = [_citation(i, h) for i, h in enumerate(hits, start=1)]
-    retrieval_ms = int((time.perf_counter() - started) * 1000)
+    timings = {
+        "rewrite_ms": result.timings.get("rewrite_ms", 0),
+        "retrieval_ms": result.timings.get("search_ms", 0) + result.timings.get("rerank_ms", 0),
+        "rerank_ms": result.timings.get("rerank_ms", 0),
+        "llm_ms": 0,
+    }
+    common = {"config": config.name, "queries": result.queries, "rewrite_usage": result.rewrite_usage}
 
     if not hits:
-        return Answer(question, NOT_FOUND[language], False, [], [], retrieval_ms, {},
-                      {"retrieval_ms": retrieval_ms, "llm_ms": 0})
+        return Answer(question, NOT_FOUND[language], False, [], [], timings["rewrite_ms"] + timings["retrieval_ms"],
+                      {}, timings, **common)
 
     messages = [
         {"role": "system", "content": SYSTEM_PROMPT.format(language="Arabic" if language == "ar" else "English")},
         {"role": "user", "content": f"Context:\n{build_context(hits)}\n\nQuestion: {question}"},
     ]
-    llm_started = time.perf_counter()
-    text, usage = chat(messages, reasoning_effort=settings.llm_reasoning_effort)
-    llm_ms = int((time.perf_counter() - llm_started) * 1000)
+    effort = reasoning_effort or settings.llm_reasoning_effort
+    text, usage = chat(messages, reasoning_effort=effort)
+    # LLM time comes from the call itself, so cached replays and request pacing (an eval
+    # artefact) do not distort latency; latency is the sum of the stages a user waits for.
+    timings["llm_ms"] = usage.get("latency_ms", 0)
     text = text.strip()
 
     found = "NOT_FOUND" not in text
@@ -113,6 +129,6 @@ def answer_question(question: str, top_k: int | None = None, store: VectorStore 
 
     return Answer(
         question=question, answer=text, found=found, citations=citations, retrieved=retrieved,
-        latency_ms=int((time.perf_counter() - started) * 1000), usage=usage,
-        timings={"retrieval_ms": retrieval_ms, "llm_ms": llm_ms},
+        latency_ms=timings["rewrite_ms"] + timings["retrieval_ms"] + timings["llm_ms"], usage=usage,
+        timings=timings, **common,
     )

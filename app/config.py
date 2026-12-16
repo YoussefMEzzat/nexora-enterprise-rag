@@ -32,6 +32,18 @@ class Settings:
 
     # Retrieval
     top_k: int = int(os.getenv("TOP_K", "5"))
+    # A = dense, B = hybrid BM25 + dense (RRF), C = B + reranker, D = C + query rewriting,
+    # E = C with a language-balanced first stage, F = E + document authority (status / doc_type)
+    retrieval_config: str = os.getenv("RETRIEVAL_CONFIG", "A").upper()
+    # Candidates per retriever before fusion / reranking ("retrieve 20 -> top 5")
+    candidate_k: int = int(os.getenv("RETRIEVAL_CANDIDATES", "20"))
+    rrf_k: int = int(os.getenv("RRF_K", "60"))
+    # E / F: candidates per language (Arabic + English) in the language-balanced first stage
+    per_lang_k: int = int(os.getenv("RETRIEVAL_PER_LANGUAGE", "10"))
+    # F: an active official policy's reranker score is multiplied by (1 + this). 0.1 was fixed
+    # up front, not tuned on the eval set, so the eval stays a fair test of it.
+    authority_boost: float = float(os.getenv("AUTHORITY_BOOST", "0.1"))
+    reranker_model: str = os.getenv("RERANKER_MODEL", "BAAI/bge-reranker-v2-m3")
 
     # LLM: any OpenAI-compatible endpoint (OpenAI, Groq, Gemini, Ollama, ...)
     llm_base_url: str | None = os.getenv("LLM_BASE_URL") or None
@@ -43,6 +55,15 @@ class Settings:
     # Week 2 judge deliberately does not use this setting and keeps the default.
     llm_reasoning_effort: str | None = os.getenv("LLM_REASONING_EFFORT") or None
     llm_max_retries: int = int(os.getenv("LLM_MAX_RETRIES", "6"))
+    # Per-request timeout: an overloaded provider can hang for minutes; better to retry
+    llm_timeout_s: float = float(os.getenv("LLM_TIMEOUT_S", "60"))
+    # Minimum seconds between two real LLM requests (0 = no pacing). Evals set this so a
+    # 50-question run does not burst past free-tier requests-per-minute limits.
+    llm_min_interval_s: float = float(os.getenv("LLM_MIN_INTERVAL_S", "0"))
+
+    # LLM-as-judge for evals. Defaults to the answering model, at temperature 0 and the
+    # provider-default reasoning effort (a grader should think, not be fast).
+    judge_model: str = os.getenv("JUDGE_MODEL") or os.getenv("LLM_MODEL", "gpt-4o-mini")
 
 
 settings = Settings()
