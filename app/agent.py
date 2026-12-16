@@ -139,6 +139,9 @@ def parse_json_object(text: str) -> dict:
 # invented "L5" (or a bare "3" borrowed from "L3") is caught.
 _NUMBER = re.compile(r"([A-Za-z]*)(\d+(?:[.,٫٬]\d+)*)")
 _CITATION = re.compile(r"\[\d+\]")
+# "1." / "2)" / "٣-" at the start of a line: list numbering, not a fact. Multi-part answers are
+# numbered like the parts in the prompt; the first agent eval rejected 4 correct answers for it.
+_LIST_MARKER = re.compile(r"^\s*[0-9٠-٩]{1,2}\s*[.)\-]\s+", re.MULTILINE)
 
 
 def numbers_in(text: str) -> set[str]:
@@ -167,7 +170,7 @@ def verify_answer(body: str, passages: list[SearchHit], question: str) -> str | 
     allowed = numbers_in(question)
     for n in raw:
         allowed |= numbers_in(passages[n - 1].text)
-    ungrounded = sorted(numbers_in(body) - allowed)
+    ungrounded = sorted(numbers_in(_LIST_MARKER.sub("", body)) - allowed)
     if ungrounded:
         return f"number(s) {ungrounded} do not appear in the cited passages"
     return None

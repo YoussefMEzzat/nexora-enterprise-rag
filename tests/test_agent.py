@@ -251,6 +251,11 @@ def test_verify_rules():
     assert "do not exist" in verify_answer("70,000 EGP [3].", hits, "?")
     assert "3" in verify_answer("70,000 after 3 months [1].", hits, "?")    # 3 is only in passage 2, not cited
     assert "L5" in verify_answer("The L5 band is 70,000 EGP [1].", hits, "?")  # invented band code
+    # list numbering in a multi-part answer is not a fact (regression: q07, q31, q36, q42)
+    assert verify_answer("1. The L3 band is 70,000 EGP [1].\n2. After ٣ months [2].", hits, "?") is None
+    assert verify_answer("1) L3: 70,000 [1]\n2) 3 months [2]", hits, "?") is None
+    assert "75000" in verify_answer("1. The L3 band is 75,000 EGP [1].", hits, "?")  # a real number is still checked
+    assert "12" in verify_answer("Within 12. days [1].", hits, "?")              # mid-line "12." is a number
     assert numbers_in("٢١ يوماً، 70,000 و [4] 09 L3") == {"21", "70000", "9", "L3"}
 
 
