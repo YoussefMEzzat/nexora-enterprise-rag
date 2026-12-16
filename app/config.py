@@ -60,6 +60,12 @@ class Settings:
     # Minimum seconds between two real LLM requests (0 = no pacing). Evals set this so a
     # 50-question run does not burst past free-tier requests-per-minute limits.
     llm_min_interval_s: float = float(os.getenv("LLM_MIN_INTERVAL_S", "0"))
+    # Provider per-minute limits (0 = off). Pacing by tokens matters on free tiers: Gemma 4 31B
+    # allows 30 requests but only 16K tokens per minute, about 13 RAG calls.
+    llm_rpm_limit: int = int(os.getenv("LLM_RPM_LIMIT", "0"))
+    llm_tpm_limit: int = int(os.getenv("LLM_TPM_LIMIT", "0"))
+    # tokens reserved for the answer when estimating a request's size before sending it
+    llm_completion_reserve: int = int(os.getenv("LLM_COMPLETION_RESERVE", "300"))
 
     # LLM-as-judge for evals. Defaults to the answering model, at temperature 0 and the
     # provider-default reasoning effort (a grader should think, not be fast).

@@ -265,10 +265,12 @@ def main() -> None:
     parser.add_argument("--min-interval", type=float, default=4.0,
                         help="seconds between LLM requests (free-tier RPM); 0 = no pacing")
     parser.add_argument("--no-cache", action="store_true", help="always call the LLM")
+    parser.add_argument("--rpm", type=int, default=None, help="provider requests/min limit (default LLM_RPM_LIMIT)")
+    parser.add_argument("--tpm", type=int, default=None, help="provider tokens/min limit (default LLM_TPM_LIMIT)")
     args = parser.parse_args()
 
     llm.configure(cache_path=None if args.no_cache else ROOT / "evals" / "cache" / "llm_cache.jsonl",
-                  min_interval_s=args.min_interval)
+                  min_interval_s=args.min_interval, rpm_limit=args.rpm, tpm_limit=args.tpm)
     items = load_eval_set(args.questions)[: args.limit]
     for name in args.config:
         run(name, args.effort, args.retrieval_only, items, args.out, args.top_k, args.corpus)
