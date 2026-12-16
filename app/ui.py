@@ -7,6 +7,7 @@ what a user can see is decided by the API's role filter, exactly as for any othe
 """
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 
@@ -49,7 +50,13 @@ textarea, input[type="text"] { unicode-bidi: plaintext; text-align: start; }
 
 
 def client_ip() -> str | None:
-    """The browser's address as Streamlit sees it (None when unknown, e.g. in tests)."""
+    """The browser's address, passed to the API for its per-IP limit (None when unknown, e.g. in tests).
+    Behind a reverse proxy (UI_BEHIND_PROXY=1, e.g. Hugging Face Spaces) Streamlit only sees the
+    proxy, so use the last X-Forwarded-For entry: the one the proxy wrote, not one the client sent."""
+    if os.getenv("UI_BEHIND_PROXY", "0") == "1":
+        forwarded = st.context.headers.get("X-Forwarded-For") if st.context.headers else None
+        if isinstance(forwarded, str) and forwarded.strip():
+            return forwarded.split(",")[-1].strip()
     ip = st.context.ip_address
     return ip if isinstance(ip, str) and ip else None
 
