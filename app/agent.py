@@ -109,7 +109,8 @@ class AgentAnswer:
     sub_questions: list[dict]
     llm_calls: int
     usage: dict
-    latency_ms: int
+    latency_ms: int          # retrieval_ms + llm_ms: the stages a user waits for (Week 2 definition)
+    timings: dict = field(default_factory=dict)
     trace: list[dict] = field(default_factory=list)
     mode: str = "agent"
 
@@ -392,17 +393,21 @@ def build_agent(access: AccessScope, store: VectorStore | None = None, llm: LLM 
 
 def run_agent(question: str, *, access: AccessScope, store: VectorStore | None = None,
               llm: LLM | None = None, top_k: int | None = None) -> AgentAnswer:
-    started = time.perf_counter()
     agent = build_agent(access, store, llm, top_k)
     state: AgentState = agent.invoke({"question": question, "language": detect_language(question),
                                       "llm_calls": 0, "usage": [], "trace": []})
     retrieved = [_citation(i, h) for i, h in enumerate(state.get("passages", []), start=1)]
+    usage = _sum_usage(state.get("usage", []))
+    # LLM time comes from each call's own latency (cached replays report the original), so pacing
+    # sleeps between calls (an eval artefact) don't count; retrieval time is the retrieve nodes'.
+    timings = {"retrieval_ms": sum(t["ms"] for t in state.get("trace", []) if t["node"] == "retrieve"),
+               "llm_ms": int(usage.get("latency_ms", 0))}
     return AgentAnswer(
         question=question, answer=state["answer"], found=state["found"],
         citations=state.get("citations", []), retrieved=retrieved,
         missing_parts=state.get("missing_parts", []),
         sub_questions=[{"question": s["question"], "variants": s["variants"], "best_score": s["best_score"],
                         "rounds": s["rounds"]} for s in state.get("subs", [])],
-        llm_calls=state.get("llm_calls", 0), usage=_sum_usage(state.get("usage", [])),
-        latency_ms=int((time.perf_counter() - started) * 1000), trace=state.get("trace", []),
+        llm_calls=state.get("llm_calls", 0), usage=usage,
+        latency_ms=timings["retrieval_ms"] + timings["llm_ms"], timings=timings, trace=state.get("trace", []),
     )
