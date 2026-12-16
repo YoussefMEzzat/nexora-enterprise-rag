@@ -140,7 +140,7 @@ Retrieval metrics cover the answerable questions. A chunk counts as relevant onl
 | **E** language-balanced first stage, 10 AR + 10 EN → 5 | 98% / 100% / 0.99 | 67% / 93% / 0.78 | 88% | 100% → 85% | 100% → 83% | 5.2 / 5.6 s |
 | **F** E + document authority | **98% / 100% / 0.99** | **81% / 95% / 0.87** | **94%** | 100% → 89% | 100% → 90% | 4.7 / 5.1 s |
 | F, first version (additive +0.1 boost) | 95% / 98% / 0.96 | 81% / 95% / 0.87 | 94% | 100% → 89% | 95% → 90% | 4.9 / 5.5 s |
-| **D** C + query rewriting | *pending (LLM outage)* | *pending* | | | | |
+| **D** C + query rewriting | *pending (needs the LLM, see End to end)* | *pending* | | | | |
 
 - **C-20 vs C-50.** Same reranker, deeper pool: recall goes up (67% → 90%), but latency doubles, because the cross-encoder cost grows linearly with the number of candidates.
 - **E** fixes the first stage instead of enlarging it. It runs the hybrid search twice with a `language` payload filter and sends the top 10 Arabic plus top 10 English chunks to the reranker. Same 20 pairs as C-20, so similar latency, but hit@5 rises from 67% to 93%, above C-50 at half its latency. Cross-lingual rises from 41% to 85%.
@@ -164,8 +164,41 @@ python scripts/evaluate.py --config E F --retrieval-only --corpus large
 - **A deeper pool confirms the diagnosis but isn't free.** With 50 candidates, hit@5 recovers to 90% (cross-lingual 78%, q06 back at #1), but reranking 50 pairs on CPU doubles latency (p50 9.7 s, p95 16 s). The cheaper fix targets recall directly. Config E reserves half the pool for each language: 93% at C-20's cost. An English translation of Arabic questions (config D, pending) or a better multilingual embedder (e.g. bge-m3) would attack the same problem.
 - **The distractors themselves did less damage than the volume.** The 16 hard questions score 88% hit@5 in every config. For h01, h03, h05, h07, h09 and h11, the current document ranks #1 above its superseded or draft twin, because the "SUPERSEDED" wording and the different numbers make those chunks a worse match. The two hard-question misses (h02, h08) are cross-lingual, not distractor wins.
 
-### End to end (pending)
-Answer correctness (LLM judge), citation correctness, NOT_FOUND precision/recall, latency p50/p95 and tokens for A–D, plus reasoning effort `low` vs `medium` on the best config, are **pending**. On 2026-12-15 the Gemini endpoint (`gemini-4-hydrogen`) returned 503 *"model is currently experiencing high demand"*, then 429, even after backoff. One request hung for 10 minutes, which is why the client now has a 60 s timeout. Re-running `python scripts/evaluate.py --config A B C D` resumes from the response cache; `python scripts/results_table.py` then prints the table that goes here.
+### End to end, large corpus (measured 2026-12-16)
+**Models.** Week 1 and the retrieval results above don't depend on the LLM. Week 1's answers used `gemini-4-hydrogen`. The end-to-end eval below uses **`gemini-3.5-flash-lite`** for answering *and* as the strict judge, at the provider's default effort (it reported 0 reasoning tokens). The reason is free-tier limits:
+- `gemini-4-hydrogen` allows **20 requests per day**, and the full eval needs ~1,300.
+- Gemma 4 31B (`gemma-4-31b-it`) has enough daily quota, but it returned 503 "high demand" on most calls, so it managed about 0.7 calls per minute (~30 h for the full run). It also rejects `reasoning_effort`, and returns its thinking inline as `<thought>…</thought>`, which the client now strips.
+- Flash Lite allows 15 RPM, 250K TPM and **500 requests per day**. The client paces by both requests and tokens per minute (`LLM_RPM_LIMIT`, `LLM_TPM_LIMIT`).
+
+**Why only 3 configs.** 500 requests a day fit about 400 eval calls: answer + judge for 66 questions is ~124 calls per config, and D adds one rewrite call per question. So the run was narrowed to the large corpus and three configs:
+- **F**, the best retrieval;
+- **A**, the Week 1 baseline;
+- **D**, the only config whose *retrieval* needs the LLM.
+
+Retrieval for all six configs is in the table above. **Low vs medium reasoning effort was not measured**: Gemma rejects the parameter, and there was no quota left for a second Flash Lite pass.
+
+Large corpus, all 66 questions (58 answerable, 8 unanswerable), top-k 5:
+
+| Config | Answer correct (strict), answerable | Correct + ½ partial | Correct / partial / incorrect | Cross-lingual · Arabic · English (strict) | Citation hit · precision | NOT_FOUND precision / recall | Latency p50 / p95 (LLM only) | Tokens / question (prompt + completion) |
+|---|---|---|---|---|---|---|---|---|
+| **A** dense (Week 1) | 50% | 55% | 29 / 6 / 23 | 22% · 34% · 66% | 100% · 96% (35 answered) | 26% (8/31) / 100% | 1.2 / 10.5 s (1.1 / 10.5 s) | 938 (921 + 17) |
+| **F** E + document authority | **81%** | **86%** | 47 / 6 / 5 | 74% · 79% · 83% | 100% · 97% (55 answered) | **73% (8/11) / 100%** | 6.6 / 9.4 s (1.8 / 4.7 s) | 979 (952 + 27) |
+| **D** C + query rewriting | *pending* | | | | | | | |
+
+**D is pending.** Its run made no progress from 14:41 onwards and was stopped after ~3 hours. It was *not* the daily quota: about 215 of 500 requests had been used, the API answered normally afterwards, and a 1-question D run then completed in under a minute. The cause of the stall is unknown. Re-running `python scripts/evaluate.py --config D --corpus large` resumes from the response cache.
+
+- **Retrieval sets the ceiling.**
+  - **A**: every one of its 23 errors is a NOT_FOUND, and 21 of those 23 are retrieval misses. It never gave a wrong answer. Its weak cross-lingual retrieval becomes a 22% cross-lingual answer score.
+  - **F**: cuts NOT_FOUNDs on answerable questions from 23 to 3, all three retrieval misses (q09, q26, h02).
+- **NOT_FOUND recall is 100% for both configs.** No unanswerable question got an invented answer. Precision is the difference: A says NOT_FOUND 31 times for 8 truly unanswerable questions.
+- **q03 is fixed by generation, not retrieval.**
+  - The context header now names each passage's type and status, for example "meeting notes (not policy), status: active".
+  - A new prompt rule says meeting notes are not rules.
+  - So F answers "up to 2 days per week" from the HR policy (#3 in its top 5), not from the rejected 3-day proposal in passages #1 and #2. h11, which asks about that proposal, is answered as "rejected".
+- **Partials are missing conditions, not wrong numbers.** All 6 of F's partials have the right number but drop a qualifier the strict judge requires (e.g. overtime "only if approved in advance", referral bonus "paid after probation").
+- **Latency.** F adds ~5 s of CPU reranking. A's p95 of 10.5 s is free-tier retry backoff on a few calls, which latency counts by design, not model time. Latency excludes our own request pacing.
+
+`python scripts/results_table.py` prints these numbers, with retrieval hit@1/hit@5/MRR, from `evals/results/F_large.json` and `A_large.json`.
 
 ### What helped, and why
 - **The cross-encoder reranker fixes cross-lingual *ranking*.** English questions already hit 90% with dense search alone, but Arabic questions hit only 55%: e5 ranks every same-language passage above the right English one. A bi-encoder compares two separately built vectors, while a cross-encoder reads question and passage together, so the language mismatch stops mattering (cross-lingual hit@5 48% → 100%).
@@ -179,11 +212,13 @@ Answer correctness (LLM judge), citation correctness, NOT_FOUND precision/recall
 ### After Week 2 (measured)
 - **Candidate recall on a realistic corpus (large corpus, C at 20 → 5: 16 of 58 answerable questions missed).** Every miss is a first-stage miss. Example: «ما مدة إجازة الأمومة؟» (q13) gets 20 Arabic dense candidates and a top 5 made of the current and 2024 incentives policies, the Dubai onboarding guide and the procurement procedures. It never sees the English HR page 3.
 - **A rejected proposal outranks the policy, even with document authority (q03, large corpus).** «كم يوماً في الأسبوع يمكنني العمل عن بُعد؟» puts the two leadership meeting-note pages about the *rejected* 3-remote-days proposal at #1 and #2. The HR policy is #4 in C-50 and E, and #3 in F. The reranker is confident the meeting notes are the better match (0.91 and 0.67 against 0.23 for the policy). They literally say "3 remote days per week", while the policy says "up to 2 days per week". A boost big enough to close a 0.68 gap would override relevance everywhere, so F deliberately doesn't do that.
-  - **Next steps:** the policy is still in the top 5, so the next fix belongs in answer generation. Show each passage's `doc_type`/`status` to the LLM and tell it that meeting notes record discussions, not policy. For policy-type questions, Week 3's agent can also filter by `doc_type`.
+  - **Fixed at generation.** The policy is still in the top 5, so each passage's `doc_type`/`status` is now shown to the LLM, with a rule that meeting notes record discussions, not policy. F now answers q03 correctly end to end. For policy-type questions, Week 3's agent can also filter by `doc_type`.
 - **Superseded twins in the top 5 (h02, h08).** For Arabic questions about current remote days and maternity leave, the top 2 are the current *and* the superseded 2024 incentives policy, neither of which is relevant. Both are Arabic, so they win on language rather than content.
 - **Distractor between documents (q40, config C rank 2).** «لو تقييمي «يفوق التوقعات»، الزيادة في المرتب هتبقى كام في المية؟» (a question about the salary *raise*) ranks the incentives policy first, because its bonus rule uses the exact same phrase «يفوق التوقعات» ("exceeds expectations"). The salary-bands page with the 20–30% raise is #2, so it still reaches the LLM. Ranking on the shared phrase over the asked-for quantity is a typical reranker failure.
 - **Lexical search across languages (B).** As above, BM25 drags English questions toward English chunks even when the answer is in an Arabic document.
 - **Contradictory source text.** The HR policy says probation is 3 months (p.3) but also calls "the first 6 months of employment" probation (p.2). The eval set expects 3 months and accepts either page. A RAG system faithfully reproduces such inconsistencies, which is a data-quality issue, not a retrieval one.
+- **A draft leaks into the answer (q41, F, end to end).** "Remote days and the hotel limit?" gets the right 2 remote days, but quotes the *proposed* 4,500 EGP hotel limit from the not-approved 2027 travel draft instead of the active 3,500. F only drops superseded documents, not drafts, and the model's "proposed" wording didn't satisfy the judge. Next step: exclude drafts by default as well, or rank an active document above its draft.
+- **Inference with a small model (q33, F).** «اتعينت أول سبتمبر، هل أستحق المكافأة السنوية؟» retrieves the right rule (at least 6 months by 31 December) but answers "yes". Flash Lite at default effort reports 0 reasoning tokens and doesn't do the date arithmetic: September to December is 4 months.
 - **Reranker latency on CPU**: see above.
 - **The LLM provider is the least reliable component.** One afternoon of free-tier Gemini produced 503s, 429s and a 10-minute hang. The client now times out after 60 s, retries with backoff, and stops cleanly on quota errors.
 
@@ -204,7 +239,7 @@ Run on 2026-12-15 with `intfloat/multilingual-e5-base` (CPU), local Qdrant, top-
 **4 / 6 fully correct, 1 partial, 1 miss — and no hallucinations.** Both misses fail safely.
 
 - **Cross-lingual retrieval miss (Q2).** An Egyptian-Arabic question about leave does not retrieve the English HR policy: its correct chunk ranks 6–7 of 17, below every Arabic passage, so the LLM rightly answers NOT_FOUND. A Modern Standard Arabic rewording ranks the same, and turning Arabic normalization off changes nothing, so this is e5's same-language bias, not a bug. → **Week 2: reranker + query rewriting, measured on cross-lingual eval questions.**
-- **Low reasoning effort drops inference steps (Q3).** With the provider's default effort the model answered "120 USD, because Dubai is in the Gulf", but used up to ~2,000 hidden reasoning tokens and took up to 88 s. With `low` it stays at ~4–5 s, but it only quotes the rule. → Week 2 measures this trade-off on the full eval set instead of one question.
+- **Low reasoning effort drops inference steps (Q3).** With the provider's default effort the model answered "120 USD, because Dubai is in the Gulf", but used up to ~2,000 hidden reasoning tokens and took up to 88 s. With `low` it stays at ~4–5 s, but it only quotes the rule. → Week 2 planned to measure this on the full eval set, but free-tier limits prevented it (see End to end); q33 is the same failure with a non-reasoning model.
 - **Rate limits.** Free-tier 429s are absorbed by `LLM_MAX_RETRIES` (exponential backoff), at the cost of latency spikes.
 
 - **A fixed additive boost is unsafe when the reranker is unsure** (q38, F first version). See the Results notes. Score adjustments after a cross-encoder should be relative, or gated on a minimum score.
@@ -217,6 +252,7 @@ Run on 2026-12-15 with `intfloat/multilingual-e5-base` (CPU), local Qdrant, top-
 ## Roadmap
 - [x] Week 1 — loaders, chunking, multilingual embeddings, Qdrant, cited answers, API, tests
 - [x] Week 2 — 50-question eval set, hybrid search, reranker, query rewriting, eval runner, retrieval results
-  - [ ] end-to-end results table (pending: LLM provider outage)
+  - [x] end-to-end results, large corpus: F and A (Gemini 3.5 Flash Lite)
+  - [ ] end to end for D, and low vs medium reasoning effort (blocked by free-tier limits)
 - [ ] Week 3 — users & roles, permission-aware retrieval, LangGraph agent
 - [ ] Week 4 — Langfuse tracing, Docker, deployment, UI

@@ -22,6 +22,7 @@ import random
 import re
 import threading
 import time
+from collections import deque
 from functools import lru_cache
 from pathlib import Path
 
@@ -77,24 +78,104 @@ class LLMCache:
         return len(self._data)
 
 
+class RateBudget:
+    """Client-side requests-per-minute and tokens-per-minute limiter (sliding 60 s window).
+
+    Free tiers limit tokens per minute as well as requests (Gemma 4 31B: 30 RPM but only 16K
+    TPM), and a ~1.2K-token RAG prompt hits the token limit long before the request limit.
+    Before each call we *estimate* its tokens and wait until the window has room; after the
+    call the estimate is replaced by the real usage. Limits are scaled by `headroom` because
+    our token estimate and the provider's window are both approximate.
+    """
+
+    def __init__(self, rpm: int | None = None, tpm: int | None = None, headroom: float = 0.9,
+                 window_s: float = 60.0, clock=time.monotonic, sleep=time.sleep):
+        self.rpm = int(rpm * headroom) if rpm else None
+        self.tpm = int(tpm * headroom) if tpm else None
+        self.window_s, self.clock, self.sleep = window_s, clock, sleep
+        self.events: deque[list[float]] = deque()  # [timestamp, tokens], oldest first
+        self.waited_s = 0.0
+
+    def _trim(self, now: float) -> None:
+        while self.events and now - self.events[0][0] >= self.window_s:
+            self.events.popleft()
+
+    def acquire(self, estimate: int) -> list[float]:
+        """Block until a request of ~estimate tokens fits; returns its window entry."""
+        while True:
+            now = self.clock()
+            self._trim(now)
+            used = sum(tokens for _, tokens in self.events)
+            rpm_ok = self.rpm is None or len(self.events) < self.rpm
+            # an empty window always admits one request, even one larger than the limit
+            tpm_ok = self.tpm is None or not self.events or used + estimate <= self.tpm
+            if rpm_ok and tpm_ok:
+                entry = [now, float(estimate)]
+                self.events.append(entry)
+                return entry
+            wait = max(self.events[0][0] + self.window_s - now, 0.05)
+            self.sleep(wait)
+            self.waited_s += wait
+
+    @staticmethod
+    def settle(entry: list[float], actual_tokens: int | None) -> None:
+        if actual_tokens is not None:
+            entry[1] = float(actual_tokens)
+
+
+def estimate_tokens(messages: list[dict]) -> int:
+    """Rough prompt size from characters, calibrated by the real prompt_tokens of earlier calls
+    (Arabic tokenizes much denser than English, so a fixed ratio would be wrong for one of them)."""
+    chars = sum(len(m.get("content") or "") for m in messages)
+    return int(chars / _chars_per_token * 1.1) + 8 * len(messages)
+
+
 _cache: LLMCache | None = None
 _min_interval_s: float = settings.llm_min_interval_s
 _last_call = 0.0
 _lock = threading.Lock()
+_budget: RateBudget | None = (RateBudget(settings.llm_rpm_limit, settings.llm_tpm_limit)
+                              if settings.llm_rpm_limit or settings.llm_tpm_limit else None)
+_chars_per_token = 3.0  # starting guess; learned from usage (exponential moving average)
 
 
-def configure(cache_path: Path | None = None, min_interval_s: float | None = None) -> None:
-    """Turn on the response cache and / or request pacing (used by scripts/evaluate.py)."""
-    global _cache, _min_interval_s
+def configure(cache_path: Path | None = None, min_interval_s: float | None = None,
+              rpm_limit: int | None = None, tpm_limit: int | None = None) -> None:
+    """Turn on the response cache and / or request pacing (used by scripts/evaluate.py).
+    rpm_limit / tpm_limit: the provider's per-minute limits; 0 turns that limiter off."""
+    global _cache, _min_interval_s, _budget
     if cache_path is not None:
         _cache = LLMCache(cache_path)
     if min_interval_s is not None:
         _min_interval_s = min_interval_s
+    if rpm_limit is not None or tpm_limit is not None:
+        rpm = settings.llm_rpm_limit if rpm_limit is None else rpm_limit
+        tpm = settings.llm_tpm_limit if tpm_limit is None else tpm_limit
+        _budget = RateBudget(rpm or None, tpm or None) if (rpm or tpm) else None
+
+
+def _learn_ratio(messages: list[dict], prompt_tokens: int | None) -> None:
+    global _chars_per_token
+    chars = sum(len(m.get("content") or "") for m in messages)
+    if prompt_tokens and chars:
+        _chars_per_token = 0.7 * _chars_per_token + 0.3 * (chars / prompt_tokens)
 
 
 # -------------------------------------------------------------------------- retries
 
 _DAILY_QUOTA = re.compile(r"per.?day|PerDay|daily", re.IGNORECASE)
+
+
+def _error_text(error: Exception) -> str:
+    """The SDK message plus the raw body. Gemini's OpenAI-compatible endpoint wraps its error in
+    a JSON list, which the SDK cannot parse, so str(error) is only "Error code: 429" and the
+    "requests per day" detail is only in the body."""
+    response = getattr(error, "response", None)
+    try:
+        body = response.text if response is not None else ""
+    except Exception:  # noqa: BLE001 - a streamed or closed body
+        body = ""
+    return f"{error} {body}"
 
 
 def _retry_delay(attempt: int, error: Exception) -> float:
@@ -128,16 +209,22 @@ def _create(**kwargs):
     """Returns (response, elapsed_ms). elapsed counts request time and backoff waits (a real
     user would feel those) but not our own pacing sleep (an artefact of the eval)."""
     elapsed = 0.0
+    estimate = estimate_tokens(kwargs["messages"]) + settings.llm_completion_reserve
     for attempt in range(settings.llm_max_retries + 1):
         _pace()
+        entry = _budget.acquire(estimate) if _budget is not None else None
         started = time.perf_counter()
         try:
             response = get_llm_client().chat.completions.create(**kwargs)
+            usage = getattr(response, "usage", None)
+            if entry is not None:
+                _budget.settle(entry, getattr(usage, "total_tokens", None))
+            _learn_ratio(kwargs["messages"], getattr(usage, "prompt_tokens", None))
             return response, int((elapsed + time.perf_counter() - started) * 1000)
         except Exception as error:  # noqa: BLE001 - classified below
             elapsed += time.perf_counter() - started
-            if isinstance(error, openai.RateLimitError) and _DAILY_QUOTA.search(str(error)):
-                raise DailyQuotaExceeded(str(error)[:500]) from error
+            if isinstance(error, openai.RateLimitError) and _DAILY_QUOTA.search(_error_text(error)):
+                raise DailyQuotaExceeded(_error_text(error)[:500]) from error
             if not _is_retryable(error) or attempt == settings.llm_max_retries:
                 raise
             delay = _retry_delay(attempt, error)
@@ -147,6 +234,17 @@ def _create(**kwargs):
 
 
 # ----------------------------------------------------------------------------- chat
+
+_THOUGHT = re.compile(r"<thought>.*?(?:</thought>|$)", re.DOTALL | re.IGNORECASE)
+
+
+def strip_thoughts(text: str) -> str:
+    """Remove inline reasoning. Gemma on Google's OpenAI-compatible endpoint always thinks (it
+    rejects reasoning_effort) and puts the thoughts in the message text as <thought>...</thought>.
+    Left in, they would leak "NOT_FOUND", stray [n] citations and verdict words into the answer
+    and the judge. An unclosed <thought> (a truncated response) drops everything after it."""
+    return _THOUGHT.sub("", text).strip()
+
 
 def chat(messages: list[dict], temperature: float | None = None,
          reasoning_effort: str | None = None, model: str | None = None) -> tuple[str, dict]:
@@ -175,7 +273,7 @@ def chat(messages: list[dict], temperature: float | None = None,
     # "Thinking" models (e.g. Gemini) bill hidden reasoning tokens that appear only in
     # total_tokens; record them, or cost and latency per answer look impossibly low.
     reasoning = total - prompt - completion if None not in (prompt, completion, total) else None
-    text = response.choices[0].message.content or ""
+    text = strip_thoughts(response.choices[0].message.content or "")
     info = {
         "model": model,
         "reasoning_effort": reasoning_effort,

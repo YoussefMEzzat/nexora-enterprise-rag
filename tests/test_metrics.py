@@ -115,3 +115,94 @@ def test_daily_quota_stops_immediately(monkeypatch):
     with pytest.raises(llm.DailyQuotaExceeded):
         llm.chat([{"role": "user", "content": "x"}], model="m")
     assert completions.calls == 1
+
+
+def test_daily_quota_detected_from_gemini_list_body(monkeypatch):
+    """Gemini wraps the error in a JSON list, so the SDK message is only "Error code: 429";
+    the per-day quota must still be read from the raw body (it cost retries on 2026-12-16)."""
+    import httpx
+    import openai
+    body = ('[{"error": {"code": 429, "message": "Quota exceeded for metric: generate_content_free_tier_requests, '
+            'limit: 20", "details": [{"violations": [{"quotaId": "GenerateRequestsPerDayPerProjectPerModel-FreeTier"}]}]}}]')
+    response = httpx.Response(429, request=httpx.Request("POST", "http://x"), text=body)
+    completions = _fake_client(monkeypatch, [openai.RateLimitError("Error code: 429", response=response, body=None)])
+    with pytest.raises(llm.DailyQuotaExceeded):
+        llm.chat([{"role": "user", "content": "x"}], model="m")
+    assert completions.calls == 1
+
+
+# ------------------------------------------------------------- per-minute pacing
+
+class _FakeClock:
+    def __init__(self):
+        self.now = 0.0
+
+    def __call__(self):
+        return self.now
+
+    def sleep(self, s):
+        self.now += s
+
+
+def test_rate_budget_waits_for_tokens_not_only_requests():
+    clock = _FakeClock()
+    b = llm.RateBudget(rpm=30, tpm=10_000, headroom=1.0, clock=clock, sleep=clock.sleep)
+    for _ in range(4):  # 4 x 2,500 tokens fill the minute; the request limit (30) is far away
+        b.acquire(2_500)
+    assert clock.now == 0
+    b.acquire(2_500)  # the 5th must wait until the first leaves the 60 s window
+    assert clock.now == pytest.approx(60)
+
+
+def test_rate_budget_settles_on_real_usage():
+    clock = _FakeClock()
+    b = llm.RateBudget(tpm=10_000, headroom=1.0, clock=clock, sleep=clock.sleep)
+    entry = b.acquire(9_000)  # over-estimated ...
+    b.settle(entry, 1_000)    # ... the real call used 1,000 tokens
+    b.acquire(8_000)
+    assert clock.now == 0     # so the next one fits at once
+
+
+def test_rate_budget_requests_per_minute_and_headroom():
+    clock = _FakeClock()
+    b = llm.RateBudget(rpm=10, headroom=0.9, clock=clock, sleep=clock.sleep)  # 9 effective
+    for _ in range(9):
+        b.acquire(1)
+    assert clock.now == 0
+    b.acquire(1)
+    assert clock.now == pytest.approx(60)
+
+
+def test_rate_budget_admits_oversized_request_into_empty_window():
+    clock = _FakeClock()
+    b = llm.RateBudget(tpm=1_000, headroom=1.0, clock=clock, sleep=clock.sleep)
+    b.acquire(5_000)  # bigger than the limit: must not block forever
+    assert clock.now == 0
+
+
+def test_estimate_tokens_is_calibrated_by_usage(monkeypatch):
+    monkeypatch.setattr(llm, "_chars_per_token", 3.0)
+    msgs = [{"role": "user", "content": "x" * 3000}]
+    first = llm.estimate_tokens(msgs)
+    llm._learn_ratio(msgs, prompt_tokens=1500)  # this text is denser than assumed (2 chars/token)
+    assert llm.estimate_tokens(msgs) > first
+
+
+def test_strip_thoughts():
+    raw = "<thought>* Maybe NOT_FOUND? check [3]\n* 9:40 + 2:35</thought>12:15 [1]"
+    assert llm.strip_thoughts(raw) == "12:15 [1]"
+    assert llm.strip_thoughts("<thought>cut off mid-thought") == ""
+    assert llm.strip_thoughts("plain answer [2]") == "plain answer [2]"
+
+
+def test_chat_returns_answer_without_thoughts(monkeypatch):
+    class Msg:
+        content = "<thought>verdict: incorrect?</thought>VERDICT: correct"
+
+    class Resp:
+        choices = [type("C", (), {"message": Msg()})()]
+        usage = type("U", (), {"prompt_tokens": 10, "completion_tokens": 3, "total_tokens": 40})()
+
+    monkeypatch.setattr(llm, "_create", lambda **kw: (Resp(), 5))
+    text, usage = llm.chat([{"role": "user", "content": "x"}], model="m")
+    assert text == "VERDICT: correct" and usage["reasoning_tokens"] == 27
