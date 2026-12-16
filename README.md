@@ -2,7 +2,7 @@
 
 An internal knowledge assistant for **Nexora Tech** (a fictional Egyptian AI company). Employees ask questions in **Arabic or English** about company policies and get short answers with **citations** (file + page / section). The system says "not found" instead of guessing.
 
-> Status: **Week 2 — measured retrieval quality**. A 50-question bilingual eval set, hybrid BM25 + dense search, a cross-encoder reranker and query rewriting, each measured against the Week 1 baseline (see [Results](#results-week-2)). RBAC and the agent loop come in Weeks 3–4.
+> Status: **Week 3 — permission-aware retrieval**. Users, roles and API-key auth, with a role filter inside every retrieval config ([why there, not in the prompt](#week-3-users-roles-and-permission-aware-retrieval)). Week 2 measured retrieval quality on a bilingual eval set ([Results](#results-week-2)). The LangGraph agent is planned in [docs/agent_plan.md](docs/agent_plan.md).
 
 ## Architecture
 
@@ -50,6 +50,34 @@ An internal knowledge assistant for **Nexora Tech** (a fictional Egyptian AI com
 - **Document authority as metadata, not as text (F).** `status` and `doc_type` live in the manifest and payload, so superseded documents are dropped by a filter (and could be opted back in for historical questions). Official policies win close calls via a small relative boost after reranking, not before it, so the cross-encoder's relevance judgement stays primary.
 - **Latency is the sum of the stages a user waits for** (rewrite + retrieval + rerank + LLM). It excludes model loading and the runner's own pacing sleeps, but includes backoff waits after a 429, because a real user would feel those.
 
+## Week 3: users, roles and permission-aware retrieval
+
+Five roles: `employee`, `manager`, `hr`, `finance`, `admin`. Each document's `allowed_roles` (from `manifest.json`, or the upload form) is stored on every chunk. A user reads a chunk if they share at least one role with it.
+
+**Why the filter lives in retrieval, not in the prompt**
+- **A prompt is a request, not a guarantee.** If restricted chunks reach the LLM with "don't reveal salary data", one prompt injection, a translation request or a model slip leaks them. A chunk that was never retrieved can't leak.
+- **It also has to stay out of everything else the user sees.** The API returns `retrieved` chunks and citations next to the answer, and the LLM call itself sends text to a third-party provider. Filtering in the prompt protects none of those.
+- **Filtering after retrieval would hurt recall too.** If top-20 is cut first and restricted chunks are removed afterwards, an employee may be left with 12 candidates. The filter runs *inside* each search (Qdrant `allowed_roles` filter for dense, the same predicate for BM25), so every role still gets a full candidate pool.
+
+**Design decisions**
+- **One filter, every config.** `retrieve()` applies the `AccessScope` inside the dense search, BM25, and each per-language search of E/F. The reranker, query rewriting (D) and the authority boost (F) only ever see chunks the user may read. The rewrite LLM sees the question, never a document.
+- **`access` is a required argument with no default.** A new call site cannot forget it and silently read everything. Offline tools (the eval runner, `ask.py` without `--role`) pass `UNRESTRICTED` explicitly, and the API never does.
+- **Fail closed.** A chunk without `allowed_roles` is readable by nobody, and a user with no roles reads nothing. Uploads only accept known roles, so a typo can't create a document nobody (or everybody) can read.
+- **No role hierarchy.** Admin reads salary bands because the manifest lists `admin`, not because of hidden code. The manifest stays the only place to answer "who can read this?".
+- **A guard on top of the filter.** After candidate generation and again on the final hits, any chunk outside the scope raises `AccessViolation`. It never fires on correct code. It turns a future filter bug into an error instead of a leak.
+- **Out-of-scope questions get NOT_FOUND.** An employee asking about salary bands gets the same answer as for any unknown fact. "You don't have access to X" would confirm that X exists.
+- **API keys, not JWT (for now).** Each user gets a random 256-bit key (`X-API-Key` header). The server stores only its SHA-256 hash, so a leaked `users.json` can't be used to log in. Fast hashing is fine for random keys, unlike passwords. JWT would add expiry and SSO claims, which matter once a real identity provider exists, so it's not needed for an internal service with a handful of users yet.
+- **The tests check against the manifest, not the payload.** Otherwise a wrong `allowed_roles` at ingestion would pass a test that checks the filter against the field it filters on. The leak test runs 75 questions × 5 roles × configs A–F on the 26-document corpus and checks every chunk the reranker reads, not only the top 5.
+
+**Known limitation.** BM25's IDF statistics are computed over the whole corpus, restricted chunks included. That can shift the *ranking* of permitted chunks slightly, but it never returns restricted text. Per-role indexes would remove it, at the cost of one index per role combination.
+
+```bash
+python scripts/create_user.py sara hr          # prints the API key once
+curl -X POST localhost:8000/ask -H "X-API-Key: nx_..." -H "Content-Type: application/json" \
+     -d '{"question": "What is the L3 salary band?"}'
+python scripts/ask.py "What is the L3 salary band?" --role employee --retrieve-only
+```
+
 ## The fake company data
 
 | File | Lang | Department | Who can read (Week 3) |
@@ -76,6 +104,7 @@ python scripts/ask.py "كام بدل التعلم السنوي؟"
 python scripts/ask.py "travel allowance in Dubai" --retrieve-only   # inspect retrieval, no LLM
 
 uvicorn app.api:app --reload                           # http://localhost:8000/docs
+python scripts/create_user.py sara hr                  # API user; prints the key once
 pytest -q                                              # offline tests, no key needed
 ```
 
@@ -92,11 +121,14 @@ Each run writes `evals/results/<config>.json`: a summary plus one row per questi
 Optional Qdrant server with dashboard: `docker compose up -d`, then set `QDRANT_URL=http://localhost:6333`.
 
 ### API
-| Method | Path | What |
-|---|---|---|
-| POST | `/ask` | `{"question": "...", "top_k": 5}` → answer, found, citations, retrieved, latency (+ retrieval / LLM split), token usage (incl. hidden reasoning tokens) |
-| POST | `/documents` | upload a file (+ department, confidentiality, allowed_roles) |
-| GET | `/documents` | list ingested documents and chunk counts |
+Every endpoint except `/health` needs an `X-API-Key` header (see [Week 3](#week-3-users-roles-and-permission-aware-retrieval)).
+
+| Method | Path | Who | What |
+|---|---|---|---|
+| POST | `/ask` | any user | `{"question": "...", "top_k": 5}` → answer, found, citations, retrieved, latency (+ retrieval / LLM split), token usage (incl. hidden reasoning tokens). Only documents the user's roles can read. |
+| POST | `/documents` | admin | upload a file (+ department, confidentiality, allowed_roles) |
+| GET | `/documents` | any user | the documents the user can read, with chunk counts |
+| GET | `/me` | any user | username and roles |
 
 ## Test questions
 
@@ -245,7 +277,7 @@ Run on 2026-12-15 with `intfloat/multilingual-e5-base` (CPU), local Qdrant, top-
 - **A fixed additive boost is unsafe when the reranker is unsure** (q38, F first version). See the Results notes. Score adjustments after a cross-encoder should be relative, or gated on a minimum score.
 
 ### Still open (later weeks)
-- No access control yet: anyone can retrieve salary bands (q39, q40 are answerable today) → **Week 3: RBAC filter in retrieval**.
+- ~~No access control yet~~ → done in Week 3: role filter inside retrieval. The eval runner runs `UNRESTRICTED`, so q39/q40 stay answerable there.
 - One-shot retrieval: multi-part questions spanning two documents depend on both parts landing in one top-5 → **Week 3: agent loop**.
 - Scanned PDFs have no text layer → OCR later.
 
@@ -255,4 +287,7 @@ Run on 2026-12-15 with `intfloat/multilingual-e5-base` (CPU), local Qdrant, top-
   - [x] end-to-end results, large corpus: F and A (Gemini 3.5 Flash Lite)
   - [ ] end to end for D, and low vs medium reasoning effort (blocked by free-tier limits)
 - [ ] Week 3 — users & roles, permission-aware retrieval, LangGraph agent
+  - [x] users, roles, API-key auth
+  - [x] role filter in every retrieval config + leak tests
+  - [ ] LangGraph agent ([plan](docs/agent_plan.md); runs once the Week 2 end-to-end eval is done)
 - [ ] Week 4 — Langfuse tracing, Docker, deployment, UI
