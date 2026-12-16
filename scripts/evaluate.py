@@ -4,6 +4,7 @@
     python scripts/evaluate.py --config A                          # full: answers + judge
     python scripts/evaluate.py --config C --effort medium          # reasoning-effort comparison
     python scripts/evaluate.py --config A B C --retrieval-only --corpus large   # 204-chunk benchmark
+    python scripts/evaluate.py --config AGENT --corpus large       # Week 3 LangGraph agent, same judge
     python scripts/results_table.py                                # markdown table of all results
 
 Results: evals/results/<config>[_effort-<e>][_retrieval].json (summary + one row per question).
@@ -32,6 +33,7 @@ from app.evaluation import (  # noqa: E402
     VERDICT_SCORE, EvalItem, all_targets_at_k, hit_at_k, judge_answer, load_eval_set, mean,
     not_found_scores, percentile, reciprocal_rank, relevant_flags,
 )
+from app.access import UNRESTRICTED  # noqa: E402
 from app.rag import answer_question  # noqa: E402
 from app.retrieval import get_config, retrieve, warm_up  # noqa: E402
 from app.vectorstore import VectorStore  # noqa: E402
@@ -51,20 +53,35 @@ def where(r: dict) -> str:
 
 
 def evaluate_item(item: EvalItem, config, effort: str | None, retrieval_only: bool,
-                  store: VectorStore, top_k: int) -> dict:
+                  store: VectorStore, top_k: int, agent: bool = False) -> dict:
     row: dict = {"id": item.id, "question": item.question, "language": item.language, "tags": item.tags,
                  "answerable": item.answerable, "expected_answer": item.expected_answer,
                  "expected": [{"source": s, "page_or_section": p} for s, p in item.targets]}
 
     if retrieval_only:
-        result = retrieve(item.question, top_k, store, config)
+        # The eval set covers every document (incl. salary bands), so it runs without role limits
+        result = retrieve(item.question, top_k, store, config, access=UNRESTRICTED)
         retrieved = [{"source": h.payload.get("source"), "page": h.payload.get("page"),
                       "section": h.payload.get("section"), "score": round(h.score, 4)} for h in result.hits]
         row.update(queries=result.queries, timings={**result.timings,
                    "retrieval_ms": result.timings.get("search_ms", 0) + result.timings.get("rerank_ms", 0)},
                    tokens=add_usage({}, result.rewrite_usage))
+    elif agent:
+        from app.agent import run_agent  # langgraph is only needed for the agent
+        ans = run_agent(item.question, access=UNRESTRICTED, store=store, top_k=top_k)
+        # "retrieved" is the agent's context: the union over its sub-questions (up to 3 x top_k)
+        retrieved = [{"source": c.source, "page": c.page, "section": c.section, "score": c.score}
+                     for c in ans.retrieved]
+        row.update(queries=[q for s in ans.sub_questions for q in [s["question"], *s["variants"]]],
+                   timings=ans.timings, latency_ms=ans.latency_ms, answer=ans.answer, found=ans.found,
+                   citations=[{"number": c.number, "source": c.source, "page": c.page, "section": c.section}
+                              for c in ans.citations],
+                   tokens=add_usage({}, ans.usage), llm_cached=False,
+                   agent={"llm_calls": ans.llm_calls, "path": [t["node"] for t in ans.trace],
+                          "sub_questions": ans.sub_questions, "missing_parts": ans.missing_parts,
+                          "verify": [t["result"] for t in ans.trace if t["node"] == "verify"]})
     else:
-        ans = answer_question(item.question, top_k, store, config, reasoning_effort=effort)
+        ans = answer_question(item.question, top_k, store, config, reasoning_effort=effort, access=UNRESTRICTED)
         retrieved = [{"source": c.source, "page": c.page, "section": c.section, "score": c.score}
                      for c in ans.retrieved]
         row.update(queries=ans.queries, timings=ans.timings, latency_ms=ans.latency_ms,
@@ -175,6 +192,17 @@ def summarize(rows: list[dict], meta: dict, retrieval_only: bool) -> dict:
                              "llm_p50": percentile([r["timings"]["llm_ms"] for r in rows], 50),
                              "llm_p95": percentile([r["timings"]["llm_ms"] for r in rows], 95)}
     summary["judge_tokens_total"] = judge_tokens
+    agent_rows = [r["agent"] for r in rows if "agent" in r]
+    if agent_rows:
+        calls = [a["llm_calls"] for a in agent_rows]
+        summary["agent"] = {
+            "llm_calls_mean": mean(calls), "llm_calls_max": max(calls),
+            "llm_calls_total (excl. judge)": sum(calls),
+            "requeried_questions": sum(1 for a in agent_rows if "rewrite" in a["path"]),
+            "verify_retries": sum(1 for a in agent_rows if a["path"].count("generate") > 1),
+            "split_questions": sum(1 for a in agent_rows if len(a["sub_questions"]) > 1),
+            "partial_answers": sum(1 for a in agent_rows if a["missing_parts"]),
+        }
     return summary
 
 
@@ -195,7 +223,8 @@ CORPORA = {
 
 def run(config_name: str, effort: str | None, retrieval_only: bool, items: list[EvalItem],
         out_dir: Path, top_k: int, corpus: str = "small") -> Path:
-    config = get_config(config_name)
+    agent = config_name.upper() == "AGENT"
+    config = get_config(settings.agent_config if agent else config_name)
     collection, valid = CORPORA[corpus]
     items = [i for i in items if i.corpus in valid]
     store = VectorStore(collection=collection)
@@ -203,7 +232,11 @@ def run(config_name: str, effort: str | None, retrieval_only: bool, items: list[
         sys.exit(f"collection '{collection}' is empty; see scripts/ingest.py for how to build the {corpus} corpus")
     warm_up(config, store)
     effort_used = effort or settings.llm_reasoning_effort
-    name = (config.name + (f"_effort-{effort}" if effort else "")
+    if agent and retrieval_only:
+        sys.exit("AGENT has no retrieval-only mode: it decides what to retrieve with the LLM")
+    if agent and effort:
+        sys.exit("--effort is not supported for AGENT (it uses LLM_REASONING_EFFORT)")
+    name = ("AGENT" if agent else config.name) + ((f"_effort-{effort}" if effort else "")
             + (f"_cand-{settings.candidate_k}" if settings.candidate_k != 20 and (config.hybrid or config.rerank) else "")
             + ("_large" if corpus == "large" else "")
             + ("_retrieval" if retrieval_only else ""))
@@ -213,7 +246,7 @@ def run(config_name: str, effort: str | None, retrieval_only: bool, items: list[
     rows, started, stopped = [], time.perf_counter(), None
     for i, item in enumerate(items, start=1):
         try:
-            row = evaluate_item(item, config, effort, retrieval_only, store, top_k)
+            row = evaluate_item(item, config, effort, retrieval_only, store, top_k, agent)
         except (llm.DailyQuotaExceeded, openai.APIError) as e:
             # quota gone, or the provider still failing (e.g. 503 overloaded) after all retries:
             # keep what we have; the cache makes the re-run resume instead of starting over
@@ -227,7 +260,8 @@ def run(config_name: str, effort: str | None, retrieval_only: bool, items: list[
               f"{row.get('latency_ms', row['timings'].get('retrieval_ms', 0)):>6} ms  {item.question[:60]}")
 
     meta = {
-        "config": config.name, "run_name": name, "retrieval_only": retrieval_only,
+        "config": "AGENT" if agent else config.name, "agent_retrieval_config": config.name if agent else None,
+        "agent_requery_threshold": settings.agent_requery_threshold if agent else None, "run_name": name, "retrieval_only": retrieval_only,
         "corpus": corpus, "collection": collection, "n_chunks": store.count(),
         "complete": stopped is None, "stopped_reason": stopped,
         "date": datetime.now(timezone.utc).isoformat(timespec="seconds"),
@@ -245,7 +279,7 @@ def run(config_name: str, effort: str | None, retrieval_only: bool, items: list[
     out.write_text(dump_results(summary, rows), encoding="utf-8")
     print(json.dumps({k: summary.get(k) for k in ("retrieval", "answer", "citation", "not_found", "latency_ms")
                       if k in summary}, ensure_ascii=False, indent=1, default=str)[:3000])
-    print(f"-> {out.relative_to(ROOT)}")
+    print(f"-> {out.relative_to(ROOT) if out.resolve().is_relative_to(ROOT) else out}")
     if stopped:
         sys.exit(2)
     return out
@@ -253,7 +287,7 @@ def run(config_name: str, effort: str | None, retrieval_only: bool, items: list[
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--config", nargs="+", default=["A"], help="one or more of A B C D E F")
+    parser.add_argument("--config", nargs="+", default=["A"], help="one or more of A B C D E F AGENT")
     parser.add_argument("--effort", default=None, help="override LLM_REASONING_EFFORT for answering")
     parser.add_argument("--retrieval-only", action="store_true", help="retrieval metrics only (no answers/judge)")
     parser.add_argument("--corpus", choices=sorted(CORPORA), default="small",

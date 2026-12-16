@@ -7,11 +7,14 @@
                     rewrite + English translation of Arabic questions)
   E  lang-balanced  first stage per language: top 10 Arabic + top 10 English chunks
                     (hybrid, filtered on the language payload), then rerank
-  F  E+authority    E without superseded documents, plus a small relative post-rerank
-                    boost (x1.1) for active official policies
+  F  E+authority    E without superseded or draft documents (AUTHORITY_EXCLUDED_STATUSES), plus a
+                    small relative post-rerank boost (x1.1) for active official policies
 
 Everything that turns text into BM25 tokens goes through the same Arabic
 normalization as the embedder, so "إجازة" / "اجازه" / "الإجازة" match.
+
+Every config is permission-aware (Week 3): retrieve() takes a required AccessScope, applied as a
+Qdrant filter in dense search and as the same predicate in BM25, before any top-k cut.
 """
 from __future__ import annotations
 
@@ -26,6 +29,7 @@ from typing import Callable
 
 from qdrant_client import models
 
+from app.access import AccessScope
 from app.arabic import normalize_for_embedding
 from app.config import settings
 from app.embeddings import get_embedder
@@ -211,7 +215,7 @@ class RetrievalConfig:
     rerank: bool = False
     rewrite: bool = False
     lang_balanced: bool = False  # E: separate top-k per language before reranking
-    authority: bool = False      # F: drop superseded docs, boost active policies after reranking
+    authority: bool = False      # F: drop superseded/draft docs, boost active policies after reranking
 
 
 CONFIGS = {
@@ -226,15 +230,28 @@ CONFIGS = {
 LANGUAGES = ("ar", "en")
 
 
-def _is_superseded(payload: dict) -> bool:
-    return payload.get("status") == "superseded"
+def _is_excluded_status(payload: dict) -> bool:
+    """Superseded and draft documents are not current rules (F). Week 2's F dropped only superseded
+    ones, and q41 then quoted the not-approved 2027 travel draft as the hotel limit."""
+    return payload.get("status") in settings.authority_excluded_statuses
 
 
-def _qdrant_filter(language: str | None, exclude_superseded: bool) -> models.Filter | None:
+def _qdrant_filter(language: str | None, exclude_statuses: bool, access: AccessScope) -> models.Filter | None:
     must = [models.FieldCondition(key="language", match=models.MatchValue(value=language))] if language else []
-    must_not = ([models.FieldCondition(key="status", match=models.MatchValue(value="superseded"))]
-                if exclude_superseded else [])
+    if (role_condition := access.condition()) is not None:
+        must.append(role_condition)
+    must_not = ([models.FieldCondition(key="status", match=models.MatchAny(any=list(settings.authority_excluded_statuses)))]
+                if exclude_statuses and settings.authority_excluded_statuses else [])
     return models.Filter(must=must, must_not=must_not) if (must or must_not) else None
+
+
+def _payload_filter(language: str | None, exclude_statuses: bool, access: AccessScope) -> Callable[[dict], bool]:
+    """The same rules as _qdrant_filter, for BM25. Built side by side so the two can't drift."""
+    def where(p: dict) -> bool:
+        return ((language is None or p.get("language") == language)
+                and not (exclude_statuses and _is_excluded_status(p))
+                and access.allows(p))
+    return where
 
 
 def authority_multiplier(hit: SearchHit) -> float:
@@ -274,13 +291,18 @@ def warm_up(config: RetrievalConfig, store: VectorStore | None = None) -> None:
 
 
 def retrieve(question: str, top_k: int | None = None, store: VectorStore | None = None,
-             config: RetrievalConfig | str | None = None) -> RetrievalResult:
+             config: RetrievalConfig | str | None = None, *, access: AccessScope,
+             extra_queries: list[str] | tuple[str, ...] = ()) -> RetrievalResult:
+    """`access` has no default on purpose: every caller states whose permissions apply.
+    extra_queries: variants written by the caller (the agent's rewrite node), searched next to
+    the question exactly like config D's rewrites; the reranker keeps each chunk's best score."""
     store = store or VectorStore()
     config = config if isinstance(config, RetrievalConfig) else get_config(config)
     top_k = top_k or settings.top_k
     timings: dict = {}
 
     queries, rewrite_usage = [question], {}
+    queries += [q for q in dict.fromkeys(extra_queries) if q and q != question]
     if config.rewrite:
         variants, rewrite_usage = rewrite_query(question)
         queries += variants
@@ -300,18 +322,16 @@ def retrieve(question: str, top_k: int | None = None, store: VectorStore | None 
             # their union: a guaranteed share of English chunks for an Arabic question and vice
             # versa, instead of letting the embedder's same-language bias fill every slot.
             for lang in LANGUAGES:
-                where = (lambda p, lang=lang: p.get("language") == lang and not (exclude and _is_superseded(p)))
-                lists = [store.search(vector, settings.per_lang_k, _qdrant_filter(lang, exclude)),
-                         get_bm25_index(store).search(query, settings.per_lang_k, where)]
+                lists = [store.search(vector, settings.per_lang_k, _qdrant_filter(lang, exclude, access)),
+                         get_bm25_index(store).search(query, settings.per_lang_k, _payload_filter(lang, exclude, access))]
                 for h in (h for hits in lists for h in hits):
                     pool.setdefault(h.id, h)
                 fused = reciprocal_rank_fusion([[h.id for h in hits] for hits in lists], k=settings.rrf_k)
                 rankings.append([i for i, _ in fused[:settings.per_lang_k]])
             continue
-        flt = _qdrant_filter(None, exclude)
-        lists = [store.search(vector, depth, flt)]
+        lists = [store.search(vector, depth, _qdrant_filter(None, exclude, access))]
         if config.hybrid:
-            lists.append(get_bm25_index(store).search(query, depth, (lambda p: not _is_superseded(p)) if exclude else None))
+            lists.append(get_bm25_index(store).search(query, depth, _payload_filter(None, exclude, access)))
         for hits in lists:
             rankings.append([h.id for h in hits])
             for h in hits:
@@ -326,6 +346,7 @@ def retrieve(question: str, top_k: int | None = None, store: VectorStore | None 
         fused = reciprocal_rank_fusion(rankings, k=settings.rrf_k)[:depth]
         candidates = [SearchHit(score=round(s, 5), text=pool[i].text, payload=pool[i].payload, id=i) for i, s in fused]
     timings["search_ms"] = int((time.perf_counter() - started) * 1000)
+    access.check(candidates, "candidates")  # before the reranker reads a single chunk
 
     if config.rerank:
         started = time.perf_counter()
@@ -336,4 +357,5 @@ def retrieve(question: str, top_k: int | None = None, store: VectorStore | None 
         timings["rerank_ms"] = int((time.perf_counter() - started) * 1000)
     else:
         hits = candidates[:top_k]
+    access.check(hits, "final hits")
     return RetrievalResult(hits=hits, queries=queries, timings=timings, rewrite_usage=rewrite_usage)

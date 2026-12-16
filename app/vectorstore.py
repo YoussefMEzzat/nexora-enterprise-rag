@@ -116,7 +116,9 @@ class VectorStore:
             if offset is None:
                 return sorted(hits, key=lambda h: (h.payload.get("source") or "", h.payload.get("chunk_index", 0)))
 
-    def list_documents(self) -> list[dict]:
+    def list_documents(self, allows=None) -> list[dict]:
+        """allows: optional payload predicate (AccessScope.allows), so titles of documents the
+        caller can't read are not listed either."""
         if not self.client.collection_exists(self.collection):
             return []
         docs: dict[str, dict] = {}
@@ -124,6 +126,8 @@ class VectorStore:
         while True:
             points, offset = self.client.scroll(self.collection, limit=256, offset=offset, with_payload=True)
             for p in points:
+                if allows is not None and not allows(p.payload):
+                    continue
                 d = docs.setdefault(p.payload["doc_id"], {
                     "doc_id": p.payload["doc_id"], "source": p.payload.get("source"),
                     "title": p.payload.get("title"), "language": p.payload.get("language"),

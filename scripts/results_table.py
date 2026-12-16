@@ -44,7 +44,8 @@ def main() -> None:
     for path in sorted(args.dir.glob("*.json")):
         s = json.loads(path.read_text(encoding="utf-8"))["summary"]
         if s.get("retrieval_only") == args.retrieval:
-            runs.append(s)
+            # label by file name: kept earlier versions (F-additive, AGENT-v1) share a run_name
+            runs.append({**s, "run_name": path.stem})
 
     if args.retrieval:
         print("| Config | hit@1 | hit@5 | MRR | cross-lingual hit@5 | Arabic hit@5 | English hit@5 | all parts@5 (multi-doc) | retrieval p50 / p95 |")
