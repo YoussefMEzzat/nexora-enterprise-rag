@@ -78,6 +78,12 @@ class Settings:
     # tokens reserved for the answer when estimating a request's size before sending it
     llm_completion_reserve: int = int(os.getenv("LLM_COMPLETION_RESERVE", "300"))
 
+    # Public-demo backstop: at most this many real LLM requests per UTC day (0 = no cap). Persisted
+    # in LLM_USAGE_FILE when set, so a restart doesn't reset it. See app/limits.py for per-IP limits.
+    llm_daily_call_cap: int = int(os.getenv("LLM_DAILY_CALL_CAP", "0") or 0)
+    llm_usage_file: Path | None = field(default_factory=lambda: Path(os.environ["LLM_USAGE_FILE"])
+                                        if os.getenv("LLM_USAGE_FILE") else None)
+
     # LLM-as-judge for evals. Defaults to the answering model, at temperature 0 and the
     # provider-default reasoning effort (a grader should think, not be fast).
     judge_model: str = os.getenv("JUDGE_MODEL") or os.getenv("LLM_MODEL", "gpt-4o-mini")

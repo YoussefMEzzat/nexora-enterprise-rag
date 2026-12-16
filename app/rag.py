@@ -133,7 +133,7 @@ def answer_question(question: str, top_k: int | None = None, store: VectorStore 
         {"role": "user", "content": f"Context:\n{build_context(hits)}\n\nQuestion: {question}"},
     ]
     effort = reasoning_effort or settings.llm_reasoning_effort
-    text, usage = chat(messages, reasoning_effort=effort)
+    text, usage = chat(messages, reasoning_effort=effort, trace_name="answer")
     # LLM time comes from the call itself, so cached replays and request pacing (an eval
     # artefact) do not distort latency; latency is the sum of the stages a user waits for.
     timings["llm_ms"] = usage.get("latency_ms", 0)

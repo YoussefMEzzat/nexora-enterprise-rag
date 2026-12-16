@@ -76,6 +76,18 @@ class UserStore:
         self.save()
         return key
 
+    def put(self, username: str, roles: list[str], api_key: str) -> None:
+        """Adds or replaces a user whose key the caller chose (demo users, see app/demo.py)."""
+        self.remove(username)
+        self._by_hash[hash_key(api_key)] = User(username, validate_roles(roles))
+        self.save()
+
+    def remove(self, username: str) -> None:
+        self._by_hash = {h: u for h, u in self._by_hash.items() if u.username != username}
+
+    def usernames(self) -> list[str]:
+        return [u.username for u in self._by_hash.values()]
+
     def save(self) -> None:
         data = {"users": [{"username": u.username, "roles": list(u.roles), "key_sha256": h}
                           for h, u in self._by_hash.items()]}

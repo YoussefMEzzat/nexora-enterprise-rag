@@ -36,7 +36,11 @@ def ingest_file(path: Path, metadata: dict | None = None, store: VectorStore | N
     return ingest_document(load_document(path, metadata), store)
 
 
-def ingest_directory(directory: Path | None = None, store: VectorStore | None = None) -> list[IngestReport]:
+def ingest_directory(directory: Path | None = None, store: VectorStore | None = None,
+                     exclude_confidentiality: set[str] | frozenset[str] = frozenset()) -> list[IngestReport]:
+    """exclude_confidentiality: documents at these levels (e.g. {"restricted"}) are not indexed at
+    all. A public demo uses it, so restricted text isn't in the index for any role to reach."""
     directory = directory or settings.raw_data_dir
     store = store or VectorStore()
-    return [ingest_document(doc, store) for doc in load_directory(directory)]
+    return [ingest_document(doc, store) for doc in load_directory(directory)
+            if doc.metadata.get("confidentiality") not in exclude_confidentiality]

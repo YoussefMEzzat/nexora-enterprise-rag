@@ -26,15 +26,25 @@ def main() -> None:
     parser.add_argument("--dir", type=Path, nargs="+", default=[settings.raw_data_dir])
     parser.add_argument("--collection", default=None, help=f"default: {settings.collection}")
     parser.add_argument("--reset", action="store_true", help="delete the collection before ingesting")
+    parser.add_argument("--if-empty", action="store_true",
+                        help="do nothing if the collection already has chunks (container start-up)")
+    parser.add_argument("--exclude-confidentiality", nargs="*", default=[], metavar="LEVEL",
+                        help="skip documents at these confidentiality levels, e.g. restricted (public demo)")
     args = parser.parse_args()
 
     store = VectorStore(collection=args.collection)
+    if args.if_empty and store.count() > 0:
+        print(f"collection '{store.collection}' already has {store.count()} chunks: skipping ingestion")
+        return
     if args.reset:
         store.reset()
         print(f"reset collection '{store.collection}'")
 
     started = time.perf_counter()
-    reports = [r for d in args.dir for r in ingest_directory(d, store)]
+    excluded = set(args.exclude_confidentiality)
+    if excluded:
+        print(f"not indexing documents with confidentiality: {', '.join(sorted(excluded))}")
+    reports = [r for d in args.dir for r in ingest_directory(d, store, excluded)]
     print(f"\n{'file':40} {'pages':>5} {'chunks':>6}")
     for r in reports:
         print(f"{r.source:40} {r.pages:>5} {r.chunks:>6}")

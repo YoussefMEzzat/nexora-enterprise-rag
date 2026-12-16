@@ -1,0 +1,16 @@
+# Keep the build context small and secrets out of the image
+.git
+.venv
+.env
+.env.*
+!.env.example
+users.json
+qdrant_data
+evals
+tests
+docs
+**/__pycache__
+**/*.pyc
+.pytest_cache
+Dockerfile
+docker-compose.yml

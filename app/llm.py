@@ -29,11 +29,47 @@ from pathlib import Path
 import openai
 from openai import OpenAI
 
+from app import tracing
 from app.config import settings
 
 
 class DailyQuotaExceeded(RuntimeError):
     """The provider's per-day quota is used up: retrying today will not help."""
+
+
+class DailyCallCapReached(RuntimeError):
+    """Our own LLM_DAILY_CALL_CAP is reached (public demo protection)."""
+
+
+class DailyCallCap:
+    """Hard cap on real LLM requests per UTC day, across every caller and code path.
+
+    Counted before each request attempt (retries included: the provider counts them too).
+    With a `path`, the count survives restarts, so redeploying a demo doesn't reset it.
+    Cached replays don't count: they never reach the provider."""
+
+    def __init__(self, cap: int, path: Path | None = None, clock=time.time):
+        self.cap, self.path, self.clock = cap, Path(path) if path else None, clock
+        self.day, self.calls = "", 0
+        self._lock = threading.Lock()
+        if self.path and self.path.exists():
+            try:
+                data = json.loads(self.path.read_text(encoding="utf-8"))
+                self.day, self.calls = data["day"], int(data["calls"])
+            except (ValueError, KeyError, OSError):
+                pass
+
+    def take(self) -> None:
+        with self._lock:
+            day = time.strftime("%Y-%m-%d", time.gmtime(self.clock()))
+            if day != self.day:
+                self.day, self.calls = day, 0
+            if self.calls >= self.cap:
+                raise DailyCallCapReached(f"Daily LLM call cap ({self.cap}) reached; it resets at 00:00 UTC.")
+            self.calls += 1
+            if self.path:
+                self.path.parent.mkdir(parents=True, exist_ok=True)
+                self.path.write_text(json.dumps({"day": self.day, "calls": self.calls}), encoding="utf-8")
 
 
 @lru_cache(maxsize=1)
@@ -137,6 +173,8 @@ _lock = threading.Lock()
 _budget: RateBudget | None = (RateBudget(settings.llm_rpm_limit, settings.llm_tpm_limit)
                               if settings.llm_rpm_limit or settings.llm_tpm_limit else None)
 _chars_per_token = 3.0  # starting guess; learned from usage (exponential moving average)
+_daily_cap: DailyCallCap | None = (DailyCallCap(settings.llm_daily_call_cap, settings.llm_usage_file)
+                                   if settings.llm_daily_call_cap > 0 else None)
 
 
 def configure(cache_path: Path | None = None, min_interval_s: float | None = None,
@@ -211,6 +249,8 @@ def _create(**kwargs):
     elapsed = 0.0
     estimate = estimate_tokens(kwargs["messages"]) + settings.llm_completion_reserve
     for attempt in range(settings.llm_max_retries + 1):
+        if _daily_cap is not None:
+            _daily_cap.take()
         _pace()
         entry = _budget.acquire(estimate) if _budget is not None else None
         started = time.perf_counter()
@@ -247,8 +287,11 @@ def strip_thoughts(text: str) -> str:
 
 
 def chat(messages: list[dict], temperature: float | None = None,
-         reasoning_effort: str | None = None, model: str | None = None) -> tuple[str, dict]:
+         reasoning_effort: str | None = None, model: str | None = None,
+         trace_name: str = "llm") -> tuple[str, dict]:
     """Send one chat request; returns (text, usage).
+
+    trace_name names the Langfuse generation (answer, rewrite, analyze ...) when tracing is on.
 
     reasoning_effort is only sent when given: non-reasoning models (e.g. Llama on Groq)
     reject the parameter, so leaving it out keeps every provider working.
@@ -259,6 +302,15 @@ def chat(messages: list[dict], temperature: float | None = None,
     request = {"model": model, "base_url": settings.llm_base_url, "messages": messages,
                "temperature": temperature, "reasoning_effort": reasoning_effort}
 
+    with tracing.generation(trace_name, model=model, messages=messages,
+                            parameters={"temperature": temperature, "reasoning_effort": reasoning_effort}) as gen:
+        text, info = _chat(request, messages, temperature, reasoning_effort, model)
+        tracing.record_generation(gen, text, info)
+    return text, info
+
+
+def _chat(request: dict, messages: list[dict], temperature: float, reasoning_effort: str | None,
+          model: str) -> tuple[str, dict]:
     key = LLMCache.key(**request) if _cache is not None else None
     if key and (hit := _cache.get(key)):
         return hit["text"], {**hit["usage"], "cached": True}
