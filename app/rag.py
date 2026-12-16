@@ -27,7 +27,18 @@ Answer ONLY from the numbered context passages. Rules:
 2. If the passages do not contain the answer, reply exactly: NOT_FOUND
 3. Never use outside knowledge and never guess numbers, dates or names.
 4. Answer in the same language as the question ({language}). Keep it short and direct.
-5. Passages may be in Arabic or English; translate facts as needed, keep numbers exact."""
+5. Passages may be in Arabic or English; translate facts as needed, keep numbers exact.
+6. Each passage header gives the document's type and status. Policies, SOPs and guides state
+   the rules. Meeting notes, FAQs and case studies only record discussions, proposals or
+   examples: a proposal in meeting notes is NOT a rule unless a policy passage confirms it.
+   When an active policy and another document disagree, answer from the active policy.
+   If you must rely on a draft or superseded document, say that it is a draft or superseded."""
+
+DOC_TYPE_LABELS = {
+    "policy": "official policy", "sop": "standard operating procedure", "guide": "guide",
+    "product_sheet": "product sheet", "faq": "FAQ", "meeting_notes": "meeting notes (not policy)",
+    "case_study": "case study",
+}
 
 
 @dataclass
@@ -71,7 +82,11 @@ def build_context(hits: list[SearchHit]) -> str:
     for i, hit in enumerate(hits, start=1):
         p = hit.payload
         where = f"page {p['page']}" if p.get("page") else (p.get("section") or "")
-        blocks.append(f"[{i}] (source: {p.get('title') or p.get('source')}, {where})\n{hit.text}")
+        meta = [DOC_TYPE_LABELS.get(p["doc_type"], p["doc_type"])] if p.get("doc_type") else []
+        if p.get("status"):
+            meta.append(f"status: {p['status']}")
+        kind = f"; {', '.join(meta)}" if meta else ""
+        blocks.append(f"[{i}] (source: {p.get('title') or p.get('source')}, {where}{kind})\n{hit.text}")
     return "\n\n".join(blocks)
 
 

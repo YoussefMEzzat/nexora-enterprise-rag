@@ -97,3 +97,22 @@ def test_not_found_is_handled(store, monkeypatch):
     monkeypatch.setattr(rag, "chat", lambda messages, **kwargs: ("NOT_FOUND", {"model": "fake"}))
     ans = rag.answer_question("ما هي عاصمة فرنسا؟", top_k=3, store=store)
     assert not ans.found and ans.citations == [] and ans.answer == rag.NOT_FOUND["ar"]
+
+
+def test_context_shows_document_type_and_status():
+    """The LLM must see that meeting notes are not policy (q03) and which documents are superseded."""
+    from app.rag import SYSTEM_PROMPT, build_context
+    from app.vectorstore import SearchHit
+    hits = [SearchHit(score=0.9, text="Proposal: 3 remote days per week. Decision: rejected.",
+                      payload={"title": "Leadership meeting notes", "page": 19, "doc_type": "meeting_notes", "status": "active"}),
+            SearchHit(score=0.3, text="Employees may work remotely up to 2 days per week.",
+                      payload={"title": "HR Policy", "page": 1, "doc_type": "policy", "status": "active"}),
+            SearchHit(score=0.2, text="Old rule.", payload={"title": "HR Policy 2024", "page": 1, "doc_type": "policy",
+                                                           "status": "superseded"}),
+            SearchHit(score=0.1, text="No metadata.", payload={"title": "Legacy", "section": "Intro"})]
+    ctx = build_context(hits)
+    assert "[1] (source: Leadership meeting notes, page 19; meeting notes (not policy), status: active)" in ctx
+    assert "[2] (source: HR Policy, page 1; official policy, status: active)" in ctx
+    assert "status: superseded" in ctx
+    assert "[4] (source: Legacy, Intro)\n" in ctx  # chunks ingested before the metadata existed still work
+    assert "NOT a rule" in SYSTEM_PROMPT

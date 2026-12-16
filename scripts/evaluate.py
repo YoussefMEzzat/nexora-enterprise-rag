@@ -253,7 +253,7 @@ def run(config_name: str, effort: str | None, retrieval_only: bool, items: list[
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--config", nargs="+", default=["A"], help="one or more of A B C D")
+    parser.add_argument("--config", nargs="+", default=["A"], help="one or more of A B C D E F")
     parser.add_argument("--effort", default=None, help="override LLM_REASONING_EFFORT for answering")
     parser.add_argument("--retrieval-only", action="store_true", help="retrieval metrics only (no answers/judge)")
     parser.add_argument("--corpus", choices=sorted(CORPORA), default="small",
